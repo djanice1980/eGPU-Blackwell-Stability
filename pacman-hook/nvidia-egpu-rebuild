@@ -88,8 +88,20 @@ find_patch_set() {   # prints the directory, or nothing
     return 0
 }
 
-if [ "$TREEV" != "$UTILS" ]; then
-    say "nvidia-utils is $UTILS, tree is $TREEV -- porting the tree to $UTILS"
+# Same version but no eGPU patches in the tree: an earlier run fell back to the pristine tag
+# because no set existed then. If a set exists now, take the port path again and rebuild even
+# though this version is already installed (the installed modules are the unpatched ones).
+REPORT=0
+if [ "$TREEV" = "$UTILS" ] && ! patches_present && [ -n "$(find_patch_set "$UTILS")" ]; then
+    REPORT=1; FORCE=1
+fi
+
+if [ "$TREEV" != "$UTILS" ] || [ "$REPORT" = 1 ]; then
+    if [ "$REPORT" = 1 ]; then
+        say "tree is $UTILS WITHOUT the eGPU patches and a patch set now exists -- re-porting $UTILS"
+    else
+        say "nvidia-utils is $UTILS, tree is $TREEV -- porting the tree to $UTILS"
+    fi
     PSET=$(find_patch_set "$UTILS")
     if [ -z "$PSET" ] && [ -n "$PATCHES" ] && git -C "$PATCHES" rev-parse --git-dir >/dev/null 2>&1; then
         say "no patch set for $UTILS in $PATCHES -- trying a fast-forward pull"
