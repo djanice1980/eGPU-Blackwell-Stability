@@ -3543,3 +3543,34 @@ for that version exists, the hook re-ports and forces the rebuild. `--check` now
 - `modinfo -F version nvidia` gives 620.73.04.
 - `grep -c os_pci_is_thunderbolt_attached ~/open-gpu-kernel-modules/kernel-open/nvidia/os-pci.c` is non-zero.
 - `journalctl -k -b | grep -i "external GPU detected"`.
+
+## Nov 30 21:54 — link drop on the patched 620 driver, then an oops in nvidia-modeset; C9 built
+
+First boot on the patched 620 set. The USB4 link dropped by itself at 21:54:35. RM handled the loss
+as designed (G10, Xid 79, C5 sink `detector_class=1`, C8, C7), and the link came back 5 s later.
+gamescope aborted, and its exit freed a dma-buf through the already-freed `nv_drm_device`. That
+ended in a GPF in `nvkms_sema_down` ("reboot is needed").
+
+- **Cause:** `nv_drm_remove()` frees `nv_dev` straight away, but open DRM files, GEM objects and
+  dma-bufs outlive removal and read it when released. This is NVIDIA's own lifetime, unchanged
+  since 615. The C7 line that printed GPU ID 0x3d8 instead of 0x6300 was already reading freed
+  memory.
+- **Fix, C9** (`patches-620.73.04/09-C9-nv-dev-lifetime-after-removal.patch`):
+  - `nv_dev` is freed by a `drm_managed` release action at the final `drm_dev_put`;
+  - the kapi `DestroySurface` and the GC6 blocker refcount accept the NULL device that removal
+    leaves behind.
+- **Analysis:** `docs/2026-11-30-nvkms-oops-use-after-free.md`; log in `docs/logs/`.
+- **Build:** clean on 7.3.6-3-cachyos. The seven patches apply to a pristine tag and match the
+  built tree.
+- **Status:** not yet installed or tested. A real test is a removal while gamescope or a game holds
+  buffers.
+- **Still open:** what drops the USB4 link (cable, enclosure power or host port; none proven).
+
+**Install:** the C9 commit is already on `egpu-620.73.04-auto` in `~/open-gpu-kernel-modules`, so
+`sudo nvidia-egpu-rebuild --force`, then reboot.
+
+**Verify after the reboot:**
+- `modinfo -F version nvidia` gives 620.73.04.
+- `zstdcat $(modinfo -n nvidia-drm) | strings | grep -c "Failed to register device release action"`
+  gives 1 (0 means C9 is not in the installed module).
+- `journalctl -k -b | grep -i "external GPU detected"`.

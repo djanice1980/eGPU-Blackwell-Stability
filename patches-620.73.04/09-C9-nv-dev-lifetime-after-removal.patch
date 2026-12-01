@@ -1,0 +1,153 @@
+From 75bc7b9503d8950cb60948e8d177924e8be2ba65 Mon Sep 17 00:00:00 2001
+From: egpu <egpu@local>
+Date: Mon, 30 Nov 2026 22:17:53 -0600
+Subject: [PATCH] C9: keep nv_drm_device alive until the final drm_dev_put
+
+nv_drm_remove() freed the nv_drm_device wrapper right after drm_dev_put(), in both
+NVIDIA's normal path and the G10 lost path. Open drm_files, GEM objects and dma-bufs
+keep the drm_device alive past removal, and their release callbacks dereference
+nv_dev. On Nov 30 an eGPU link drop led gamescope's exit to free a dma-buf through
+the freed nv_dev, faulting in nvkms FreeMemory (GPF in __down_common, "reboot is
+needed").
+
+- nvidia-drm: free nv_dev from a drm_managed release action registered at probe, so
+  it lives until the last reference to the drm_device is gone. Removal no longer
+  frees it. Probe-failure paths adjusted.
+- nvidia-modeset kapi: DestroySurface and the GC6 blocker refcount accept the NULL
+  device that removal leaves in nv_dev->pDevice (framebuffers and mapped GEM objects
+  can be released after removal). Every other teardown entry point reached from
+  those callbacks already returned early on NULL.
+
+Leaks after a removal with live clients: the NvKmsKapiMemory/Surface wrappers'
+NVKMS-side state on a device that no longer exists. Bounded, as with G10.
+---
+ kernel-open/nvidia-drm/nvidia-drm-drv.c  | 48 ++++++++++++++++++++++++
+ src/nvidia-modeset/kapi/src/nvkms-kapi.c |  9 ++++-
+ 2 files changed, 56 insertions(+), 1 deletion(-)
+
+diff --git a/kernel-open/nvidia-drm/nvidia-drm-drv.c b/kernel-open/nvidia-drm/nvidia-drm-drv.c
+index c48feea8..d783dd7c 100644
+--- a/kernel-open/nvidia-drm/nvidia-drm-drv.c
++++ b/kernel-open/nvidia-drm/nvidia-drm-drv.c
+@@ -24,6 +24,22 @@
+ 
+ #include "nvidia-drm-priv.h"
+ #include "nvidia-drm-drv.h"
++
++/*
++ * C9: free nv_drm_device at the final drm_dev_put, not at removal. GEM objects,
++ * dma-bufs and open drm_files keep the drm_device alive past nv_drm_remove() and
++ * their release callbacks dereference nv_dev; freeing it early is a use-after-free
++ * (seen as a GPF in nvkms FreeMemory when gamescope exited after an eGPU loss).
++ */
++#if defined(__has_include)
++#if __has_include(<drm/drm_managed.h>)
++#include <drm/drm_managed.h>
++#define NV_DRM_C9_MANAGED_NV_DEV 1
++#endif
++#endif
++#if !defined(NV_DRM_C9_MANAGED_NV_DEV)
++#define NV_DRM_C9_MANAGED_NV_DEV 0
++#endif
+ #include "nvidia-drm-fb.h"
+ #include "nvidia-drm-modeset.h"
+ #include "nvidia-drm-encoder.h"
+@@ -1100,6 +1116,20 @@ static void nv_drm_dev_unload(struct drm_device *dev)
+     nvKms->freeDevice(pDevice);
+ }
+ 
++#if NV_DRM_C9_MANAGED_NV_DEV
++/*
++ * C9: drm_managed release action, run at the final drm_dev_put() once every
++ * drm_file, GEM object and dma-buf that referenced the device is gone.
++ */
++static void nv_drm_dev_release_nv_dev(struct drm_device *dev, void *data)
++{
++    struct nv_drm_device *nv_dev = data;
++
++    mutex_destroy(&nv_dev->lock);
++    nv_drm_free(nv_dev);
++}
++#endif
++
+ static int __nv_drm_master_set(struct drm_device *dev,
+                                struct drm_file *file_priv, bool from_open)
+ {
+@@ -2236,6 +2266,15 @@ void nv_drm_register_drm_device(const struct NvKmsKapiGpuInfo *gpu_info)
+     dev->dev_private = nv_dev;
+     nv_dev->dev = dev;
+ 
++#if NV_DRM_C9_MANAGED_NV_DEV
++    /* C9: from here on the final drm_dev_put() frees nv_dev. */
++    if (drmm_add_action(dev, nv_drm_dev_release_nv_dev, nv_dev) != 0) {
++        NV_DRM_DEV_LOG_ERR(nv_dev, "Failed to register device release action");
++        drm_dev_put(dev);
++        goto failed_drm_alloc;
++    }
++#endif
++
+     bus_is_pci =
+ #if defined(NV_LINUX)
+         device->bus == &pci_bus_type;
+@@ -2336,6 +2375,9 @@ failed_drm_register:
+ failed_drm_load:
+ 
+     drm_dev_put(dev);
++#if NV_DRM_C9_MANAGED_NV_DEV
++    return; /* C9: the final put above freed nv_dev */
++#endif
+ 
+ failed_drm_alloc:
+ 
+@@ -2411,7 +2453,10 @@ static void nv_drm_dev_destroy(struct nv_drm_device *nv_dev)
+ 
+     nv_drm_dev_unload(dev);
+     drm_dev_put(dev);
++#if !NV_DRM_C9_MANAGED_NV_DEV
+     nv_drm_free(nv_dev);
++#endif
++    /* C9: otherwise nv_dev is freed by the final drm_dev_put(); do not touch it. */
+ }
+ 
+ /*
+@@ -2482,7 +2527,10 @@ static void nv_drm_dev_destroy_lost(struct nv_drm_device *nv_dev)
+     nv_dev->pDevice = NULL;
+ 
+     drm_dev_put(dev);
++#if !NV_DRM_C9_MANAGED_NV_DEV
+     nv_drm_free(nv_dev);
++#endif
++    /* C9: otherwise nv_dev is freed by the final drm_dev_put(); do not touch it. */
+ }
+ 
+ /*
+diff --git a/src/nvidia-modeset/kapi/src/nvkms-kapi.c b/src/nvidia-modeset/kapi/src/nvkms-kapi.c
+index b547dfec..558827a9 100644
+--- a/src/nvidia-modeset/kapi/src/nvkms-kapi.c
++++ b/src/nvidia-modeset/kapi/src/nvkms-kapi.c
+@@ -2061,6 +2061,11 @@ static NvBool RmGc6BlockerRefCntAction(const struct NvKmsKapiDevice *device,
+     NV_STATUS status;
+     NV2080_CTRL_OS_UNIX_GC6_BLOCKER_REFCNT_PARAMS params = { 0 };
+ 
++    /* C9: NULL once nvidia-drm has removed the device (GEM release after removal). */
++    if (device == NULL) {
++        return NV_FALSE;
++    }
++
+     nvAssert((action == NV2080_CTRL_OS_UNIX_GC6_BLOCKER_REFCNT_INC) ||
+              (action == NV2080_CTRL_OS_UNIX_GC6_BLOCKER_REFCNT_DEC));
+ 
+@@ -2471,7 +2476,9 @@ static void DestroySurface
+     struct NvKmsUnregisterSurfaceParams paramsUnreg = { };
+     NvBool status;
+ 
+-    if (device->hKmsDevice == 0x0) {
++    /* C9: device is NULL once nvidia-drm has removed it (framebuffers can be
++     * destroyed later, when the last drm_file closes); free only the wrapper. */
++    if (device == NULL || device->hKmsDevice == 0x0) {
+         goto done;
+     }
+ 
+-- 
+2.56.1
+

@@ -5,7 +5,7 @@ on Nov 7 with no matching set, so the `nvidia-egpu-rebuild` hook fell back to an
 (`FALLBACK_UNPATCHED=yes`) and the eGPU ran without these patches from then until this set was
 installed.
 
-Six patches remain: E1, C2, C3, C5, C7 and C8. NVIDIA's own 620 changes supersede C4 and C6, so
+Six patches came over from 615: E1, C2, C3, C5, C7 and C8. C9 (added Nov 30) is new. NVIDIA's own 620 changes supersede C4 and C6, so
 I dropped both. The file names are kept from 615 for traceability (`06-C5-crash-safety-615.71.09.patch`
 included). The numbering has gaps at 04 and 05, which is harmless because the hook applies
 `[0-9]*.patch` in sorted order.
@@ -22,6 +22,7 @@ included). The numbering has gaps at 04 and 05, which is harmless because the ho
 | 06-C5 crash-safety | hand-ported | Kept NVIDIA's new includes and added `gpu/nv-gpu-lost.h`. Removed a stale `#include "gps.h"` that came along from 615 context (620 deleted that header). In `rpc.c` `_issueRpcLarge` the `PDB_PROP_GPU_IS_LOST` guard runs first, before NVIDIA's new `controlCmd` extraction. The AER hook moved into NVIDIA's `nv_pci_error_detected` (below). |
 | 07-C7 surprise-removal guard | applies clean | |
 | 08-C8 lost-GPU page-table teardown | hand-ported | 620's `_gvaspaceInternalFree` uses the VA space's single `pVAS->pGpu` instead of looping over `gpuMask`; the flush and the flush + TLB invalidate are wrapped in the C8 `PDB_PROP_GPU_IS_LOST` check. |
+| 09-C9 nv-dev lifetime after removal | new | Added Nov 30 after an oops; see below. |
 
 ## NVIDIA's new PCIe error recovery, and C5's hook in it
 
@@ -56,10 +57,29 @@ C5 MMIO-dead detector marks `perm_failure` anyway as soon as RM reads all-ones f
 If NVIDIA's full sequence is wanted instead, the hook can be limited to the `perm_failure` state. The
 kernel calls `error_detected` again with that state when recovery fails.
 
+## C9: `nv_drm_device` lifetime after removal (added Nov 30)
+
+`nv_drm_remove()` freed the `nv_drm_device` wrapper as soon as the device was removed.
+Open DRM files, GEM objects and dma-bufs outlive removal and dereference it when
+released. This is NVIDIA's code, and G10 did not change it. After a USB4 link drop,
+gamescope's exit freed a dma-buf through the freed wrapper and crashed in nvkms
+`FreeMemory`. The analysis is in `../docs/2026-11-30-nvkms-oops-use-after-free.md`.
+
+C9 makes two changes:
+
+- **nvidia-drm:** it frees the wrapper from a `drm_managed` release action, which runs at
+  the final `drm_dev_put`, so the wrapper lives until the last reference to the device is
+  gone.
+- **nvidia-modeset kapi:** `DestroySurface` and the GC6 blocker refcount now accept the
+  NULL `pDevice` that removal leaves behind.
+
+Built against 7.3.6-3-cachyos: clean, with no warnings in either file. It has not yet
+been tested by a removal while a client holds buffers.
+
 ## Port check
 
-- **Applies:** all six apply with `git apply`, in hook order, to a pristine `620.73.04` tag. The
-  result is identical to the tree I built and tested.
+- **Applies:** all seven apply with `git apply`, in hook order, to a pristine `620.73.04` tag. The
+  result is identical to the tree I built (re-checked with C9 on Nov 30).
 - **Build:** verified 2026-11-30 against `7.3.6-3-cachyos` (clang, `LLVM=1 CC=clang LD=ld.lld`).
   - All five modules report version 620.73.04 and vermagic 7.3.6-3-cachyos.
   - `nvidia.ko` carries the E1 Thunderbolt detection, the C5 sink primitive (`GPU %u lost via

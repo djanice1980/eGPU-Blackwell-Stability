@@ -34,17 +34,21 @@ When the last holder (here gamescope's exit) drops its buffer, the GEM `.free` c
 `nv_gem->nv_dev` from freed memory. The memory had been reused, so `pDevice` was garbage, and
 `FreeMemory` took a semaphore inside it.
 
-## Proposed fix (not yet implemented)
+## Fix: C9 (`patches-620.73.04/09-C9-nv-dev-lifetime-after-removal.patch`), built Nov 30, untested
 
 1. Tie `nv_dev`'s lifetime to the `drm_device`: free it from a DRM-managed release action
    (`drmm_add_action`, which runs at the final `drm_dev_put`) instead of in `nv_drm_remove`,
-   in both the lost and the normal paths. If registering the action fails, leak `nv_dev`
-   rather than free it early.
+   in both the lost and the normal paths. The action is registered at probe, before anything
+   else can hold the device, so if registering it fails, probe fails and frees `nv_dev` at once.
+   Older kernels without `drm/drm_managed.h` keep NVIDIA's original free.
 2. Make the GEM free paths safe once removal has cleared `nv_dev->pDevice`. With `pDevice ==
    NULL`, skip every `nvKms->` call and free only the driver's own wrappers.
-   `RmGc6BlockerRefCntDec` dereferences `device` without a NULL check. `FreeMemory` and
-   `UnmapMemory` already return early on NULL. Audit `nvidia-drm-gem-dma-buf.c`, `-fb.c` and
-   `-fence.c` for the same pattern.
+   `RmGc6BlockerRefCntAction` dereferenced `device` without a NULL check; it now returns early on
+   NULL. `FreeMemory` and
+   `UnmapMemory` already return early on NULL. Audit done: the framebuffer destroy path
+   (`DestroySurface`) dereferenced `device` too and is fixed. The fence-context teardown
+   calls (`freeChannelEvent`, `unregisterSemaphoreSurfaceCallback`,
+   `freeSemaphoreSurface`) already return early on NULL.
 3. The C7 `master_drop` / `master_set` hooks read `nv_dev` after removal. They are covered by
    (1), because `nv_dev` then stays valid until the last file closes.
 
