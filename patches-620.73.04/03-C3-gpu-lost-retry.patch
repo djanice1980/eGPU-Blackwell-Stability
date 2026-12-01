@@ -1,0 +1,77 @@
+From c34221c9e1a50e35c2b78b8f923ea5021d4d07dd Mon Sep 17 00:00:00 2001
+From: egpu <egpu@local>
+Date: Mon, 30 Nov 2026 21:18:54 -0600
+Subject: [PATCH] eGPU 03-C3-gpu-lost-retry.patch (from patches-615.78.08,
+ hand-ported to 620.73.04)
+
+---
+ src/nvidia/arch/nvalloc/unix/src/osinit.c | 39 ++++++++++++++++++++++-
+ 1 file changed, 38 insertions(+), 1 deletion(-)
+
+diff --git a/src/nvidia/arch/nvalloc/unix/src/osinit.c b/src/nvidia/arch/nvalloc/unix/src/osinit.c
+index dc0f755f..64587ffc 100644
+--- a/src/nvidia/arch/nvalloc/unix/src/osinit.c
++++ b/src/nvidia/arch/nvalloc/unix/src/osinit.c
+@@ -369,6 +369,17 @@ _emitGpuFallenOffBusEventWorker
+     eventEmit(BusGpuFallenOffBus, pGpu);
+ }
+ 
++/*
++ * osHandleGpuLost() retries the NV_PMC_BOOT_0 read this many times, with
++ * this delay between attempts, before concluding the GPU has fallen off
++ * the bus. A single transient PCIe read failure -- routine on
++ * hot-pluggable / tunnelled links -- would otherwise commit the GPU to a
++ * permanent lost state from one bad read. ~1 ms total is well within any
++ * caller's tolerance and far below the GSP RPC poll cadence.
++ */
++#define NV_GPU_LOST_RETRY_COUNT     10U
++#define NV_GPU_LOST_RETRY_DELAY_US  100U
++
+ NV_STATUS
+ osHandleGpuLost
+ (
+@@ -379,6 +390,7 @@ osHandleGpuLost
+     nv_state_t *nv = NV_GET_NV_STATE(pGpu);
+     nv_priv_t *nvp = NV_GET_NV_PRIV(nv);
+     NvU32 pmc_boot_0;
++    NvU32 retry;
+ 
+     KernelBif *pKernelBif = GPU_GET_KERNEL_BIF(pGpu);
+ 
+@@ -388,7 +400,32 @@ osHandleGpuLost
+         return NV_OK;
+     }
+ 
+-    pmc_boot_0 = NV_PRIV_REG_RD32(nv->regs->map_u, NV_PMC_BOOT_0);
++    //
++    // Retry NV_PMC_BOOT_0 before concluding the GPU has fallen off the
++    // bus. A momentary glitch reads back wrong on one attempt but correct
++    // on a subsequent one; a genuine disconnect reads wrong on every
++    // attempt. The bounded retry distinguishes the two -- fixing the
++    // single-bad-read commit-to-permanent-loss behaviour reported upstream
++    // as NVIDIA/open-gpu-kernel-modules#979.
++    //
++    for (retry = 0; retry < NV_GPU_LOST_RETRY_COUNT; retry++)
++    {
++        pmc_boot_0 = NV_PRIV_REG_RD32(nv->regs->map_u, NV_PMC_BOOT_0);
++        if (pmc_boot_0 == nvp->pmc_boot_0)
++        {
++            if (retry > 0)
++            {
++                NV_DEV_PRINTF(NV_DBG_ERRORS, nv,
++                              "GPU-lost check: transient PCIe read recovered "
++                              "after %u retr%s\n",
++                              retry, (retry == 1) ? "y" : "ies");
++            }
++            return NV_OK;
++        }
++        if (retry < (NV_GPU_LOST_RETRY_COUNT - 1))
++            osDelayUs(NV_GPU_LOST_RETRY_DELAY_US);
++    }
++
+     if (pmc_boot_0 != nvp->pmc_boot_0)
+     {
+         if (pKernelBif != NULL)
+-- 
+2.56.1
+

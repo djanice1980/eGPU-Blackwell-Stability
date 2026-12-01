@@ -10,7 +10,7 @@ driver patches, a read-only Plasma 6 status widget, and the field notes behind t
 | Host | ASUS ROG Flow Z13 GZ302EA (AMD Strix Halo / Ryzen AI Max, integrated AMD USB4) |
 | Enclosure | Razer Core X V2 (Intel JHL9480 "Barlow Ridge" TB5, `8086:5786`) |
 | GPU | RTX 5070 Ti (GB203, `10de:2c05`) |
-| OS / driver | CachyOS (Clang-built kernel), open-gpu-kernel-modules **615.71.09** + 7 patches (`patches-615.71.09/`; the 610.57.04 set stays in `patches/`) |
+| OS / driver | CachyOS (Clang-built kernel), open-gpu-kernel-modules **620.73.04** + 6 patches (`patches-620.73.04/`; earlier sets in `patches-615.78.08/`, `patches-615.71.09/` and `patches/` for 610.57.04) |
 
 **State of play:** eGPU auto-detected as external, clean attach, CUDA and Vulkan
 compute/render-offload stable for hours at full power (~260 W sustained over the

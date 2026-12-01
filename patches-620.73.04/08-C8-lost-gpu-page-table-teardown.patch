@@ -1,0 +1,171 @@
+From e4f5106807a7fcb63de8fb6fe2dc0793951899ab Mon Sep 17 00:00:00 2001
+From: egpu <egpu@local>
+Date: Mon, 30 Nov 2026 21:20:32 -0600
+Subject: [PATCH] eGPU 08-C8-lost-gpu-page-table-teardown.patch (from
+ patches-615.78.08, hand-ported to 620.73.04)
+
+---
+ .../gpu/mmu/arch/maxwell/kern_gmmu_gm107.c    |  8 +++++
+ src/nvidia/src/kernel/gpu/mmu/gmmu_walk.c     | 35 ++++++++++++++++++-
+ src/nvidia/src/kernel/mem_mgr/gpu_vaspace.c   | 31 +++++++++++++---
+ 3 files changed, 68 insertions(+), 6 deletions(-)
+
+diff --git a/src/nvidia/src/kernel/gpu/mmu/arch/maxwell/kern_gmmu_gm107.c b/src/nvidia/src/kernel/gpu/mmu/arch/maxwell/kern_gmmu_gm107.c
+index 24e887fb..b656c9c0 100644
+--- a/src/nvidia/src/kernel/gpu/mmu/arch/maxwell/kern_gmmu_gm107.c
++++ b/src/nvidia/src/kernel/gpu/mmu/arch/maxwell/kern_gmmu_gm107.c
+@@ -26,6 +26,7 @@
+ #include "gpu/mmu/kern_gmmu.h"
+ #include "gpu/bus/kern_bus.h"
+ #include "vgpu/rpc.h"
++#include "gpu/nv-gpu-lost.h"            // C8: NV_GPU_LOST_LOG_ONCE for lost-GPU TLB invalidates
+ 
+ #include "published/maxwell/gm107/dev_fb.h"
+ #include "published/maxwell/gm107/dev_hubmmu_base_addendum.h"
+@@ -178,6 +179,13 @@ kgmmuInvalidateTlb_GM107
+         params.gfid = gfid;
+ 
+         status = kgmmuCheckPendingInvalidates_HAL(pGpu, pKernelGmmu, &params.timeout);
++        if (status == NV_ERR_GPU_IS_LOST)
++        {
++            // C8: expected on every call once the GPU has left the bus; log once.
++            NV_GPU_LOST_LOG_ONCE(LEVEL_ERROR,
++                                 "TLB invalidation skipped: GPU is lost\n");
++            return status;
++        }
+         if (status != NV_OK)
+         {
+             NV_PRINTF(LEVEL_ERROR,
+diff --git a/src/nvidia/src/kernel/gpu/mmu/gmmu_walk.c b/src/nvidia/src/kernel/gpu/mmu/gmmu_walk.c
+index 75c5784f..8200d62d 100644
+--- a/src/nvidia/src/kernel/gpu/mmu/gmmu_walk.c
++++ b/src/nvidia/src/kernel/gpu/mmu/gmmu_walk.c
+@@ -30,6 +30,7 @@
+ #include "kernel/gpu/fifo/kernel_fifo.h"
+ #include "gpu/mem_mgr/mem_desc.h"
+ #include "nvrm_registry.h"  // NV_REG_STR_RM_*
++#include "gpu/nv-gpu-lost.h"  // C8: NV_GPU_LOST_LOG_ONCE for lost-GPU page-table teardown
+ 
+ #include "mmu/gmmu_fmt.h"
+ #include "mmu/mmu_fmt.h"
+@@ -764,6 +765,19 @@ _gmmuWalkCBUpdatePde
+         nvFieldSet32(&pPdeMulti->fldSizeRecipExp, recipExp, entry.v8);
+     }
+ 
++    //
++    // C8: on a lost GPU the page directory lives in memory that no longer
++    // exists. memmgrMemWrite fails (NV_ERR_INSUFFICIENT_RESOURCES, observed
++    // 2026-09-30 01:10:30) and every walker level above asserts. The walker's
++    // host-side state is all that matters during teardown: report success.
++    //
++    if (pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_LOST))
++    {
++        NV_GPU_LOST_LOG_ONCE(LEVEL_ERROR,
++                             "GPU lost: skipping PDE writes during page-table teardown\n");
++        return NV_TRUE;
++    }
++
+     for (i = 0; i < maxPgDirs; i++)
+     {
+         TRANSFER_SURFACE dest = {0};
+@@ -803,6 +817,23 @@ _gmmuWalkCBFillEntries
+     NvU8              *pEntries;
+     NvU32              transferFlags = TRANSFER_FLAGS_SHADOW_ALLOC;
+ 
++    //
++    // C8: on a lost GPU memmgrMemBeginTransfer cannot map the page table
++    // (pEntries == NULL), this callback returned without reporting progress,
++    // and mmuWalk asserted at every level on the way back up: ~1,400 asserts
++    // plus unmap failures per client teardown, ~11,800 lines in 0.3 s on
++    // 2026-09-30 01:10:30 before the host hard-locked. The GPU and its page
++    // tables are gone; report the range as written so the walker's host-side
++    // bookkeeping completes and its levels are released normally.
++    //
++    if (pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_LOST))
++    {
++        NV_GPU_LOST_LOG_ONCE(LEVEL_ERROR,
++                             "GPU lost: skipping PTE writes during page-table teardown\n");
++        *pProgress = entryIndexHi - entryIndexLo + 1;
++        return;
++    }
++
+     pMemDesc[GMMU_USER_PAGE_DIR_INDEX] = (MEMORY_DESCRIPTOR*)pLevelMem;
+ 
+     // FABRIC_VASPACE object of pGpu.
+@@ -993,7 +1024,9 @@ _gmmuWalkCBCopyEntries
+     dest.offset = entryIndexLo * pLevelFmt->entrySize;
+ 
+     // Only copy if different source and destination memory.
+-    if (!memdescDescIsEqual(pSrcDesc, pDstDesc))
++    // C8: and only while the GPU (and the memory being copied) still exists.
++    if (!memdescDescIsEqual(pSrcDesc, pDstDesc) &&
++        !pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_LOST))
+     {
+         OBJGPU *pGpu = pUserCtx->pGpu;
+         NvU32   sizeOfEntries = (entryIndexHi - entryIndexLo + 1) *
+diff --git a/src/nvidia/src/kernel/mem_mgr/gpu_vaspace.c b/src/nvidia/src/kernel/mem_mgr/gpu_vaspace.c
+index a594caf0..9659b130 100644
+--- a/src/nvidia/src/kernel/mem_mgr/gpu_vaspace.c
++++ b/src/nvidia/src/kernel/mem_mgr/gpu_vaspace.c
+@@ -30,6 +30,7 @@
+ 
+ #include "gpu/mmu/kern_gmmu.h"
+ #include "mem_mgr/gpu_vaspace.h"
++#include "gpu/nv-gpu-lost.h"            // C8: NV_GPU_LOST_LOG_ONCE on lost-GPU teardown
+ #include "mem_mgr/fabric_vaspace.h"
+ #include "gpu/mem_mgr/virt_mem_allocator_common.h"
+ #include "gpu/mem_mgr/virt_mem_allocator.h"
+@@ -1361,8 +1362,12 @@ _gvaspaceInternalFree
+     // Before unmapping any CPU visible surfaces, make sure any CPU writes are flushed to L2.
+     if (pGVAS->flags & VASPACE_FLAGS_BAR)
+     {
+-        kbusFlush_HAL(pGpu, GPU_GET_KERNEL_BUS(pGpu), BUS_FLUSH_VIDEO_MEMORY  |
+-                                                      BUS_FLUSH_SYSTEM_MEMORY);
++        // C8: nothing to flush on a GPU that has left the bus.
++        if (!pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_LOST))
++        {
++            kbusFlush_HAL(pGpu, GPU_GET_KERNEL_BUS(pGpu), BUS_FLUSH_VIDEO_MEMORY  |
++                                                          BUS_FLUSH_SYSTEM_MEMORY);
++        }
+     }
+ 
+     //
+@@ -1402,9 +1407,13 @@ _gvaspaceInternalFree
+ 
+     if (!pVASBlock->flags.bSkipTlbInvalidateOnFree)
+     {
+-        kbusFlush_HAL(pGpu, GPU_GET_KERNEL_BUS(pGpu), BUS_FLUSH_VIDEO_MEMORY  |
+-                                                      BUS_FLUSH_SYSTEM_MEMORY);
+-        gvaspaceInvalidateTlb(pGVAS, pGpu, PTE_DOWNGRADE);
++        // C8: no flush and no TLB to invalidate on a lost GPU.
++        if (!pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_LOST))
++        {
++            kbusFlush_HAL(pGpu, GPU_GET_KERNEL_BUS(pGpu), BUS_FLUSH_VIDEO_MEMORY  |
++                                                          BUS_FLUSH_SYSTEM_MEMORY);
++            gvaspaceInvalidateTlb(pGVAS, pGpu, PTE_DOWNGRADE);
++        }
+     }
+ 
+     pGVAS->pHeap->eheapFree(pGVAS->pHeap, pMemBlock->begin);
+@@ -1873,6 +1882,18 @@ gvaspaceInvalidateTlb_IMPL
+ 
+     NV_ASSERT_OR_RETURN(pVAS->pGpu == pGpu, NV_ERR_INVALID_ARGUMENT);
+ 
++    //
++    // C8: a lost GPU has no TLB left to invalidate. kgmmuInvalidateTlb would
++    // fail with NV_ERR_GPU_IS_LOST and print once per call -- 1,432 times in
++    // 0.3 s on 2026-09-30. Report success so teardown callers carry on.
++    //
++    if (pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_LOST))
++    {
++        NV_GPU_LOST_LOG_ONCE(LEVEL_ERROR,
++                             "GPU lost: skipping TLB invalidates during teardown\n");
++        return NV_OK;
++    }
++
+     GVAS_GPU_STATE    *pGpuState = gvaspaceGetGpuState(pGVAS, pGpu);
+     MEMORY_DESCRIPTOR *pRootMem  = NULL;
+     NvU32              rootSize  = 0;
+-- 
+2.56.1
+

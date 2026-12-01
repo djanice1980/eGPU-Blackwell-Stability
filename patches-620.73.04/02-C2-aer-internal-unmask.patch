@@ -1,0 +1,80 @@
+From af74f27bab92bcb418161390a174ea4ff644f48d Mon Sep 17 00:00:00 2001
+From: egpu <egpu@local>
+Date: Mon, 30 Nov 2026 21:18:39 -0600
+Subject: [PATCH] eGPU 02-C2-aer-internal-unmask.patch (from patches-615.78.08,
+ hand-ported to 620.73.04)
+
+---
+ kernel-open/nvidia/nv-pci.c | 49 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 49 insertions(+)
+
+diff --git a/kernel-open/nvidia/nv-pci.c b/kernel-open/nvidia/nv-pci.c
+index 5aee2347..03b53e04 100644
+--- a/kernel-open/nvidia/nv-pci.c
++++ b/kernel-open/nvidia/nv-pci.c
+@@ -1104,6 +1104,48 @@ nv_tdisp_probe_dma_mapping_readiness
+ #endif
+ }
+ 
++/*
++ * Unmask the AER "Internal Error" bits on a device.
++ *
++ * Some platforms leave the AER Uncorrectable Internal Error bit
++ * (PCI_ERR_UNC_INTN) masked.  Per PCIe r6.0 sec 6.2.3.2 a masked
++ * uncorrectable error is demoted to Advisory Non-Fatal: its status is not
++ * latched, the Header Log is not captured, and the driver's
++ * pci_error_handlers are never invoked -- the error becomes invisible to
++ * the kernel's AER recovery path.  Clear the Internal Error bits so these
++ * errors take the normal recovery path.
++ *
++ * This is the same operation the kernel performs in
++ * pci_aer_unmask_internal_errors() (drivers/pci/pcie/aer.c), which is only
++ * exported to the CXL core; hand-rolled here so the GPU driver can make the
++ * same device-specific decision for its devices.
++ */
++static void
++nv_pci_unmask_aer_internal_errors(struct pci_dev *pci_dev)
++{
++    int aer = pci_find_ext_capability(pci_dev, PCI_EXT_CAP_ID_ERR);
++    u32 mask;
++
++    if (aer == 0)
++        return;
++
++    if (pci_read_config_dword(pci_dev, aer + PCI_ERR_UNCOR_MASK, &mask) == 0 &&
++        (mask & PCI_ERR_UNC_INTN) != 0)
++    {
++        pci_write_config_dword(pci_dev, aer + PCI_ERR_UNCOR_MASK,
++                               mask & ~PCI_ERR_UNC_INTN);
++        pci_info(pci_dev,
++                 "AER: unmasked Uncorrectable Internal Error at probe\n");
++    }
++
++    if (pci_read_config_dword(pci_dev, aer + PCI_ERR_COR_MASK, &mask) == 0 &&
++        (mask & PCI_ERR_COR_INTERNAL) != 0)
++    {
++        pci_write_config_dword(pci_dev, aer + PCI_ERR_COR_MASK,
++                               mask & ~PCI_ERR_COR_INTERNAL);
++    }
++}
++
+ /* find nvidia devices and set initial state */
+ static int
+ nv_pci_probe_body
+@@ -1154,6 +1196,13 @@ nv_pci_probe_body
+     }
+ #endif /* NV_PCI_SRIOV_SUPPORT */
+ 
++    /*
++     * Unmask AER Internal Errors before init so a transient PCIe error
++     * during bring-up reaches the standard recovery path instead of being
++     * silently demoted.  SR-IOV VFs returned above; this runs for the PF.
++     */
++    nv_pci_unmask_aer_internal_errors(pci_dev);
++
+     if (nv_kmem_cache_alloc_stack(&sp) != 0)
+     {
+         return -1;
+-- 
+2.56.1
+

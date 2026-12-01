@@ -3496,3 +3496,50 @@ at 15:18:08, and display-rescue always commits a mode change. Plasma does not ru
 shortcuts while the screen is locked, so the rescue only works after unlocking; the lock at
 15:18:08 came from watchdog re-enable 10. 45 s is the longest slow lock on record (was 36 s).
 
+
+## Nov 30 — NVIDIA 620.73.04: running UNPATCHED since Nov 7; set ported; hook re-port gap fixed
+
+The Nov 7 update moved `nvidia-utils` to 620.73.04. With no `patches-620.73.04/` the hook did what
+`FALLBACK_UNPATCHED=yes` says: it built the pristine tag ("OK: nvidia 620.73.04 installed for
+7.3.6-3-cachyos ... -- UNPATCHED"). So the eGPU has run with none of E1/C2/C3/C5/C7/C8 since then.
+
+**Port** (`patches-620.73.04/`, details in its README):
+- E1 and C7 apply clean.
+- C2, C3, C5 and C8 are hand-ported around NVIDIA's new code at the same spots:
+  - TDISP DMA readiness and the FallenOffBus event worker;
+  - the `controlCmd` extraction in `_issueRpcLarge`;
+  - single-GPU `_gvaspaceInternalFree`;
+  - `gps.h`, which 620 deleted.
+- C6 is dropped: NVIDIA made the identical `os_cond_acquire_rwlock_*` fix.
+- C4 is dropped: 620 ships its own `pci_error_handlers`, on by default
+  (`NVreg_EnablePCIeErrorRecovery=1`). They fence with `NV_FLAG_IN_PCIE_ERROR_RECOVERY`, then
+  `NEED_RESET`, then `slot_reset` (identity check, config restore, bus mastering off), then
+  `DISCONNECT`. The first build with C4 failed on the redefined `nv_pci_error_detected` and
+  `nv_pci_slot_reset`.
+- C5's AER hook (`rm_cleanup_gpu_lost_state`, which sets `PDB_PROP_GPU_IS_LOST`) moved into
+  NVIDIA's `nv_pci_error_detected` for every fatal state.
+  - It marks the pci_dev `perm_failure`, so on my reading of `pcie_do_recovery` NVIDIA's
+    `slot_reset` is then skipped. Not tested on hardware.
+  - The end state is the same either way: replug.
+
+**Build:** 7.3.6-3-cachyos, all five modules 620.73.04, 84 compiler warnings, none on a port line.
+The six patches apply to a pristine tag and give a tree identical to the one built.
+
+**Hook gap (bug in `nvidia-egpu-rebuild`):** the port step ran only when the tree version differed
+from `nvidia-utils`. After the fallback the tree was on `egpu-620.73.04-auto` at the pristine tag,
+so a re-run saw 620.73.04 == 620.73.04 and either did nothing or rebuilt the pristine tree. Its
+own "Re-run when it does" advice could not work.
+
+Fixed: when the versions match, the tree has no eGPU patches (`patches_present` fails) and a set
+for that version exists, the hook re-ports and forces the rebuild. `--check` now prints
+"tree is 620.73.04 WITHOUT the eGPU patches and a patch set now exists -- re-porting 620.73.04".
+
+**Install:**
+1. `sudo bash pacman-hook/install-hook.sh` (copies the fixed hook)
+2. `sudo nvidia-egpu-rebuild`
+3. Reboot.
+
+**Verify after the reboot:**
+- `modinfo -F version nvidia` gives 620.73.04.
+- `grep -c os_pci_is_thunderbolt_attached ~/open-gpu-kernel-modules/kernel-open/nvidia/os-pci.c` is non-zero.
+- `journalctl -k -b | grep -i "external GPU detected"`.
