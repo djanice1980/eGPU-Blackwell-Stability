@@ -1,0 +1,398 @@
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: thunderbolt 1-0:2.1: retimer disconnected
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2: pciehp: Slot(0-1): Link Down
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2: pciehp: Slot(0-1): Card not present
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: thunderbolt 1-2:1.1: retimer disconnected
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: thunderbolt 1-2: device disconnected
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: usb 8-1: USB disconnect, device number 3
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: [drm] [nvidia-drm] [GPU ID 0x00006300] Removing device (v4 G10 teardown entry; gpuLost=true)
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: [drm] [nvidia-drm] [GPU ID 0x00006300] v4 G10: GPU lost, skipping hardware-touching teardown (drm_atomic_helper_shutdown / releaseOwnership / declareEventInterest / freeDevice / poll_fini / mode_config_cleanup)
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: GPU at PCI:0000:63:00: GPU-85402365-d589-3c01-8eed-3cfb32177229
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: GPU Board Serial Number: 0
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: Xid (PCI:0000:63:00): 79, GPU has fallen off the bus.
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: GPU 0000:63:00.0: GPU has fallen off the bus.
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: GPU 0000:63:00.0: GPU serial number is 0.
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: cleanupGpuLostStateAtomic: GPU 0 lost via detector_class=1
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: krcRcAndNotifyAllChannels_IMPL: RC all channels for critical error 79.
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: _threadNodeCheckTimeout: _threadNodeCheckTimeout: API_GPU_ATTACHED_SANITY_CHECK failed
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: RmLogGpuCrash: RmLogGpuCrash: GPU lost, skipping crash log to avoid diagnostic-RPC cascade
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: Xid (PCI:0000:63:00): 154, GPU recovery action changed from 0x0 (None) to 0x1 (PF FLR)
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: GPU0 _gmmuWalkCBFillEntries: GPU lost: skipping PTE writes during page-table teardown
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: GPU0 gvaspaceInvalidateTlb_IMPL: GPU lost: skipping TLB invalidates during teardown
+2026-12-01T02:01:19-06:00 cachyos-x8664 kernel: NVRM: GPU0 _gmmuWalkCBUpdatePde: GPU lost: skipping PDE writes during page-table teardown
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: GPU lost from the bus [NV_ERR_GPU_IS_LOST] (0x0000000F) returned from status @ mem_mgr_gm107.c:218
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: GPU lost from the bus [NV_ERR_GPU_IS_LOST] (0x0000000F) returned from memmgrSetZbcReferenced(pGpu, pFbAllocInfo->hClient, pFbAllocInfo->hDevice, NV_FALSE) @ mem_mgr_gm107.c:531
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvCheckFailedNoLog: Check failed: (status == NV_OK) || (status == NV_ERR_GPU_IN_FULLCHIP_RESET) @ gpu_user_shared_data.c:559
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: GPU lost from the bus [NV_ERR_GPU_IS_LOST] (0x0000000F) returned from _gpushareddataSendDataPollRpc(pGpu, polledDataMask, pollingIntervalMs) @ gpu_user_shared_data.c:704
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvCheckFailedNoLog: Check failed: _handlePollMaskHelper(pGpu, NV_FALSE, NV_TRUE) == NV_OK @ gpu_user_shared_data.c:188
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 scrubberDestruct:  Timed out when waiting for the scrub to complete the pending work .
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 _intrServiceStallCommonCheckBegin: Failed GPU reg read : 0xffffffff. Check whether GPU is present on the bus (C7: further occurrences suppressed)
+2026-12-01T02:01:20-06:00 cachyos-x8664 kernel: NVRM: GPU0 intrServiceStallList_IMPL: GPU lost from the bus during stall interrupt service (C7: further occurrences suppressed)
+2026-12-01T02:01:22-06:00 cachyos-x8664 kernel: usb 7-1: USB disconnect, device number 2
+2026-12-01T02:01:22-06:00 cachyos-x8664 kernel: usb 7-1.1: USB disconnect, device number 3
+2026-12-01T02:01:22-06:00 cachyos-x8664 kernel: usb 7-1.4: USB disconnect, device number 4
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: pCeUtils->lastCompletedPayload == lastSubmittedPayload @ ce_utils.c:440
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: GPU0 _kccuUnmapAndFreeMemory: CCU memdesc unmap request failed with status: 0xf
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvCheckFailedNoLog: Check failed: (status == NV_OK) || (status == NV_ERR_GPU_IN_FULLCHIP_RESET) @ gpu_user_shared_data.c:559
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: GPU lost from the bus [NV_ERR_GPU_IS_LOST] (0x0000000F) returned from _gpushareddataSendDataPollRpc(pGpu, polledDataMask, pollingIntervalMs) @ gpu_user_shared_data.c:704
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: GPU0 nvCheckFailedNoLog: Check failed: _handlePollMaskHelper(pGpu, NV_TRUE, NV_FALSE) == NV_OK @ gpu_user_shared_data.c:721
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: _kfspWriteToEmem_GH100: _kfspWriteToEmem_GH100: dead-bus read on EMEMC; aborting EMEM write
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: kfspWaitForResponse: FSP command timed out
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: kfspCleanupBootState_IMPL: Clock boost disbalement via FSP failed with error 0x65
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: nvCheckOkFailedNoLog: Check failed: GPU lost from the bus [NV_ERR_GPU_IS_LOST] (0x0000000F) returned from pRmApi->Control(pRmApi, pGpu->hInternalClient, pGpu->hInternalSubdevice, NV2080_CTRL_CMD_INTERNAL_INIT_USER_SHARED_DATA, &params, sizeof(params)) @ gpu_user_shared_data.c:289
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: nvAssertOkFailedNoLog: Assertion failed: GPU lost from the bus [NV_ERR_GPU_IS_LOST] (0x0000000F) returned from kgspSendRpc(pGpu, pKernelGsp, NVDM_TYPE_GMCAPI, fullRpcSize, bSync) @ gpu.c:8083
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: nvAssertFailedNoLog: Assertion failed: rmStatus == NV_OK @ osinit.c:2542
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: nvAssertOkFailedNoLog: Assertion failed: Object handle is not valid [NV_ERR_INVALID_OBJECT_HANDLE] (0x00000033) returned from serverGetClientUnderLock(&g_resServ, pParms->hClient, &pRsClient) @ mapping.c:302
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: NVRM: nvAssertOkFailedNoLog: Assertion failed: Object handle is not valid [NV_ERR_INVALID_OBJECT_HANDLE] (0x00000033) returned from serverGetClientUnderLock(&g_resServ, pParms->hClient, &pRsClient) @ mapping.c:302
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: BUG: unable to handle page fault for address: ffffcbb14fd46e00
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: #PF: supervisor read access in kernel mode
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: #PF: error_code(0x0000) - not-present page
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: PGD 100000067 P4D 100000067 PUD 100378067 PMD 34a7c9067 PTE 0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Oops: Oops: 0000 [#1] SMP NOPTI
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: CPU: 0 UID: 1000 PID: 10579 Comm: gamescope-eis Tainted: G           OE       7.3.6-3-cachyos #1 PREEMPT(full)  1d1bad082700b2ac460b4a7f4d55c41e09bef8d0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Hardware name: ASUSTeK COMPUTER INC. ROG Flow Z13 GZ302EA_GZ302EA/GZ302EA, BIOS GZ302EA.314 07/20/2026
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RIP: 0010:DisableVblankSemControl+0x1a/0x200 [nvidia_modeset]
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Code: 5b 41 5e e9 88 f4 ff ff cc cc cc cc cc cc cc cc 41 57 41 56 53 49 89 f6 48 89 fb 4c 8d 7e 10 48 8b 87 c0 27 00 00 48 8b 4e 30 <8b> 11 48 89 41 10 f0 83 0c 24 00 89 51 0c 89 56 20 48 89 46 28 48
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RSP: 0018:ffffcbb280f039d0 EFLAGS: 00010286
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RAX: 0000000000000000 RBX: ffffcbb149b35008 RCX: ffffcbb14fd46e00
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RDX: 0000000000000005 RSI: ffff898da8023d48 RDI: ffffcbb149b35008
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RBP: 0000000000000004 R08: ffff898b96ceb388 R09: ffffcbb280f03a48
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: R10: 0000000000000000 R11: ffffffffc3515dc0 R12: ffffcbb280f03a48
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: R13: ffffcbb280f03a1c R14: ffff898da8023d48 R15: ffff898da8023d58
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: FS:  0000000000000000(0000) GS:ffff89a9f521b000(0000) knlGS:0000000000000000
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: CR2: ffffcbb14fd46e00 CR3: 0000000587212000 CR4: 0000000000f50ef0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: PKRU: 55555554
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Call Trace:
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  <TASK>
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  nvEvoDisableVblankSemControl+0x1d/0x40 [nvidia_modeset fe1754fc2cda8fead1dc4d0de4926554a2612ac8]
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  FreeDeviceReference+0x1cb/0x300 [nvidia_modeset fe1754fc2cda8fead1dc4d0de4926554a2612ac8]
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  nvKmsClose+0x9b/0x1e0 [nvidia_modeset fe1754fc2cda8fead1dc4d0de4926554a2612ac8]
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  nvkms_close+0x39/0xc0 [nvidia_modeset fe1754fc2cda8fead1dc4d0de4926554a2612ac8]
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  __fput+0xc4/0x4d0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  task_work_run+0x81/0xc0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  do_exit+0x2ce/0xb70
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  ? do_pte_missing+0x334/0xff0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  do_group_exit+0x76/0x90
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  get_signal+0x2b0/0x570
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  arch_do_signal_or_restart+0x3b/0x220
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  exit_to_user_mode_loop+0x28e/0x2c0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  do_syscall_64+0x176/0x390
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  ? do_syscall_64+0x42/0x390
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RIP: 0033:0x7f9bcc4b61b2
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Code: Unable to access opcode bytes at 0x7f9bcc4b6188.
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RSP: 002b:00007f9bca3fb928 EFLAGS: 00000246 ORIG_RAX: 00000000000000e8
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RAX: fffffffffffffffc RBX: 000055e32d6b7ee0 RCX: 00007f9bcc4b61b2
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RDX: 0000000000000400 RSI: 00007f9bca3fb990 RDI: 0000000000000005
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RBP: 000055e35a430790 R08: 0000000000000000 R09: 0000000000000000
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: R10: ffffffffffffffff R11: 0000000000000246 R12: 00007ffc32462290
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: R13: 00007ffc32462390 R14: 0000000000000000 R15: 00007f9bca3ff6c0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  </TASK>
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Modules linked in: xt_MASQUERADE bridge stp llc xfrm_user xfrm_algo xt_set ip_set nft_chain_nat nf_nat wireguard libcurve25519 ip6_udp_tunnel udp_tunnel ccm snd_seq_dummy snd_hrtimer rfcomm snd_seq nvidia_drm(OE) nvidia_modeset(OE) nvidia_uvm(OE) overlay nvidia(OE) gcm snd_hda_codec_nvhdmi uhid algif_hash algif_skcipher af_alg bnep snd_usb_audio snd_usbmidi_lib snd_ump snd_rawmidi snd_seq_device vfat snd_acp70 fat snd_acp_pdm snd_acp_i2s snd_acp_pcm snd_sof_amd_acp7x snd_sof_amd_acp70 snd_sof_amd_acp63 snd_sof_amd_vangogh snd_sof_amd_rembrandt snd_sof_amd_renoir snd_sof_amd_acp snd_sof_pci snd_sof_xtensa_dsp snd_sof snd_sof_utils snd_pci_acp7x snd_pci_ps snd_hda_codec_alc269 snd_soc_acpi_amd_match snd_hda_codec_realtek_lib soundwire_amd intel_rapl_msr snd_hda_scodec_component soundwire_generic_allocation intel_rapl_common snd_hda_scodec_cs35l41_spi mt7925e snd_amd_sdw_acpi snd_hda_codec_generic soundwire_bus mt7925_common mt792x_lib snd_soc_sdca snd_hda_codec_atihdmi snd_hda_codec_hdmi mt76_connac_lib
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  snd_soc_core amdxdna mt76 ac97_bus snd_hda_intel snd_pcm_dmaengine snd_compress snd_hda_codec hid_sensor_accel_3d mac80211 asus_nb_wmi hid_sensor_trigger snd_acp_pci snd_hda_core kvm_amd kfifo_buf snd_amd_acpi_mach btusb snd_intel_dspcfg snd_acp_legacy_common hid_sensor_iio_common snd_hda_scodec_cs35l41_i2c snd_pci_acp6x spd5118 kvm snd_intel_sdw_acpi ucsi_acpi snd_hda_scodec_cs35l41 snd_pci_acp5x uvcvideo btmtk industrialio hid_sensor_custom asus_armoury snd_hwdep typec_ucsi snd_rn_pci_acp3x btbcm snd_soc_cs_amp_lib cfg80211 uvc ov13b10 snd_pcm videobuf2_vmalloc irqbypass roles btintel snd_soc_cs35l41_lib snd_acp_config videobuf2_memops v4l2_fwnode amd_pmf aesni_intel i2c_piix4 btrtl typec cs_dsp hid_asus snd_timer snd_soc_acpi v4l2_async videobuf2_v4l2 hid_sensor_hub gf128mul amdtee firmware_attributes_class mousedev joydev gpio_keys videobuf2_common snd_pci_acp3x bluetooth snd hid_multitouch asus_wmi rapl wmi_bmof ccp pcspkr soundcore sparse_keymap k10temp videodev libarc4 i2c_smbus amd_sfh
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel:  i2c_hid_acpi thunderbolt rfkill tee mc serial_multi_instantiate amd_pmc i2c_hid mac_hid soc_button_array ip6t_REJECT nf_reject_ipv6 xt_hl ip6t_rt ipt_REJECT nf_reject_ipv4 xt_comment xt_multiport nft_limit xt_limit xt_addrtype xt_tcpudp xt_conntrack nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 nft_compat x_tables nf_tables dm_mod sg crypto_user ntsync i2c_dev uinput pkcs8_key_parser zram 842_decompress 842_compress lz4hc_compress amdgpu(OE) drm_panel_backlight_quirks drm_buddy drm_suballoc_helper amdxcp i2c_algo_bit drm_display_helper cec gpu_sched sdhci_pci drm_exec nvme cqhci drm_ttm_helper sdhci_uhs2 ttm nvme_core sdhci video nvme_keyring mmc_core nvme_auth wmi serio_raw
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: CR2: ffffcbb14fd46e00
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: ---[ end trace 0000000000000000 ]---
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RIP: 0010:DisableVblankSemControl+0x1a/0x200 [nvidia_modeset]
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Code: 5b 41 5e e9 88 f4 ff ff cc cc cc cc cc cc cc cc 41 57 41 56 53 49 89 f6 48 89 fb 4c 8d 7e 10 48 8b 87 c0 27 00 00 48 8b 4e 30 <8b> 11 48 89 41 10 f0 83 0c 24 00 89 51 0c 89 56 20 48 89 46 28 48
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RSP: 0018:ffffcbb280f039d0 EFLAGS: 00010286
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RAX: 0000000000000000 RBX: ffffcbb149b35008 RCX: ffffcbb14fd46e00
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RDX: 0000000000000005 RSI: ffff898da8023d48 RDI: ffffcbb149b35008
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: RBP: 0000000000000004 R08: ffff898b96ceb388 R09: ffffcbb280f03a48
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: R10: 0000000000000000 R11: ffffffffc3515dc0 R12: ffffcbb280f03a48
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: R13: ffffcbb280f03a1c R14: ffff898da8023d48 R15: ffff898da8023d58
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: FS:  0000000000000000(0000) GS:ffff89a9f521b000(0000) knlGS:0000000000000000
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: CR2: ffffcbb14fd46e00 CR3: 0000000587212000 CR4: 0000000000f50ef0
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: PKRU: 55555554
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: note: gamescope-eis[10579] exited with irqs disabled
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: Fixing recursive fault but reboot is needed!
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: pci_bus 0000:63: busn_res: [bus 63] is released
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: pci_bus 0000:64: busn_res: [bus 64-82] is released
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: pci_bus 0000:83: busn_res: [bus 83-a1] is released
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: pci_bus 0000:a2: busn_res: [bus a2-c0] is released
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: pci_bus 0000:62: busn_res: [bus 62-c0] is released
+2026-12-01T02:01:24-06:00 cachyos-x8664 kernel: [drm] [nvidia-drm] [GPU ID 0x00006300] master_drop on an unplugged device: skipping NVKMS release (C7)
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: thunderbolt 1-2: new device found, vendor=0x127 device=0xc
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: thunderbolt 1-2: Razer Core X V2
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: usb 7-1: new high-speed USB device number 5 using xhci_hcd
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: thunderbolt 1-0:2.1: new retimer found, vendor=0x1da0 device=0x8833
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: usb 7-1: New USB device found, idVendor=1d5c, idProduct=5801, bcdDevice= 1.01
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: usb 7-1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: usb 7-1: Product: USB2.0 Hub
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: usb 7-1: Manufacturer: Fresco Logic, Inc.
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: hub 7-1:1.0: USB hub found
+2026-12-01T02:01:25-06:00 cachyos-x8664 kernel: hub 7-1:1.0: 6 ports detected
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.1: new full-speed USB device number 6 using xhci_hcd
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: thunderbolt 1-2:1.1: new retimer found, vendor=0x1da0 device=0x8833
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.1: New USB device found, idVendor=1532, idProduct=125b, bcdDevice= 1.12
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.1: Product: DMC Device
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.1: Manufacturer: Razer
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.1: SerialNumber: 1234
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2: pciehp: Slot(0-1): Card present
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2: pciehp: Slot(0-1): Link Up
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.4: new full-speed USB device number 7 using xhci_hcd
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: [8086:5786] type 01 class 0x060400 PCIe Switch Upstream Port
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: PCI bridge to [bus 00]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [io  0x0000-0x0fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [mem 0x00000000-0x000fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [mem 0x00000000-0x000fffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: enabling Extended Tags
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: supports D1 D2
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: PME# supported from D0 D1 D2 D3hot D3cold
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: 2.000 Gb/s available PCIe bandwidth, limited by 2.5 GT/s PCIe x1 link at 0000:00:01.2 (capable of 8.000 Gb/s with 2.5 GT/s PCIe x4 link)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: Adding to iommu group 15
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2: ASPM: current common clock configuration is inconsistent, reconfiguring
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: [8086:5786] type 01 class 0x060400 PCIe Switch Downstream Port
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: PCI bridge to [bus 00]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [io  0x0000-0x0fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [mem 0x00000000-0x000fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [mem 0x00000000-0x000fffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: enabling Extended Tags
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: supports D1 D2
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: PME# supported from D0 D1 D2 D3hot D3cold
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: Adding to iommu group 16
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: [8086:5786] type 01 class 0x060400 PCIe Switch Downstream Port
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: PCI bridge to [bus 00]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [io  0x0000-0x0fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [mem 0x00000000-0x000fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [mem 0x00000000-0x000fffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: enabling Extended Tags
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: supports D1 D2
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: PME# supported from D0 D1 D2 D3hot D3cold
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: Adding to iommu group 17
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: [8086:5786] type 01 class 0x060400 PCIe Switch Downstream Port
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: PCI bridge to [bus 00]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [io  0x0000-0x0fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [mem 0x00000000-0x000fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [mem 0x00000000-0x000fffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: enabling Extended Tags
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: supports D1 D2
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: PME# supported from D0 D1 D2 D3hot D3cold
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: Adding to iommu group 18
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: [8086:5786] type 01 class 0x060400 PCIe Switch Downstream Port
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: PCI bridge to [bus 00]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [io  0x0000-0x0fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [mem 0x00000000-0x000fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [mem 0x00000000-0x000fffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: enabling Extended Tags
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: supports D1 D2
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: PME# supported from D0 D1 D2 D3hot D3cold
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: Adding to iommu group 19
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: PCI bridge to [bus 62-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: [10de:2c05] type 00 class 0x030000 PCIe Legacy Endpoint
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 0 [mem 0x00000000-0x03ffffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 1 [mem 0x00000000-0x0fffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 3 [mem 0x00000000-0x01ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 5 [io  0x0000-0x007f]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: ROM [mem 0x00000000-0x0007ffff pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: Enabling HDA controller
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: PME# supported from D0 D3hot
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 0 [mem 0x00000000-0x0003ffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 0 [mem 0x00000000-0x0003ffff 64bit pref]: contains BAR 0 for 1 VFs
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem 0x00000000-0x0fffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem 0x00000000-0x0fffffff 64bit pref]: contains BAR 2 for 1 VFs
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem 0x00000000-0x01ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem 0x00000000-0x01ffffff 64bit pref]: contains BAR 4 for 1 VFs
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: 2.000 Gb/s available PCIe bandwidth, limited by 2.5 GT/s PCIe x1 link at 0000:00:01.2 (capable of 504.112 Gb/s with 32.0 GT/s PCIe x16 link)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: Adding to iommu group 20
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: vgaarb: bridge control possible
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: vgaarb: VGA device added: decodes=io+mem,owns=none,locks=none
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: [10de:22e9] type 00 class 0x040300 PCIe Endpoint
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: BAR 0 [mem 0x00000000-0x00003fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: Adding to iommu group 20
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: PCI bridge to [bus 63-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci_bus 0000:63: busn_res: [bus 63-c0] end is updated to 63
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: PCI bridge to [bus 64-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci_bus 0000:64: busn_res: [bus 64-c0] end is updated to 82
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: PCI bridge to [bus 83-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci_bus 0000:83: busn_res: [bus 83-c0] end is updated to a1
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: PCI bridge to [bus a2-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci_bus 0000:a2: busn_res: [bus a2-c0] end is updated to c0
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci_bus 0000:62: busn_res: [bus 62-c0] end is updated to c0
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x10000000-0x21ffffff 64bit pref] to [bus 63] add_size 12100000 add_align 10000000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0x00100000-0x000fffff 64bit pref] to [bus 64-82] add_size 200000 add_align 100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0x00100000-0x000fffff] to [bus 64-82] add_size 200000 add_align 100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0x00100000-0x000fffff 64bit pref] to [bus 83-a1] add_size 200000 add_align 100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0x00100000-0x000fffff] to [bus 83-a1] add_size 200000 add_align 100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem 0x00100000-0x000fffff 64bit pref] to [bus a2-c0] add_size 200000 add_align 100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem 0x00100000-0x000fffff] to [bus a2-c0] add_size 200000 add_align 100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: bridge window [mem 0x10000000-0x21ffffff 64bit pref] to [bus 62-c0] add_size 12700000 add_align 10000000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: bridge window [mem 0x04000000-0x080fffff] to [bus 62-c0] add_size 600000 add_align 4000000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: bridge window [mem 0x5800000000-0x77f1ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: bridge window [mem 0xa4000000-0xb80fffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: bridge window [io  0x7000-0xafff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x58240fffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0xa4000000-0xa80fffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0xa8100000-0xad5fffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0x5824100000-0x62c40fffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0xad600000-0xb2afffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0x62c4100000-0x6d640fffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem 0xb2b00000-0xb7ffffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem size 0xaa0000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem size 0xaa0000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [io  0x7000-0x7fff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [io  0x8000-0x8fff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [io  0x9000-0x9fff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [io  0xa000-0xafff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x58240fffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0xa4000000-0xa80fffff]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0xa8100000-0xad5fffff]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0x5824100000-0x62c40fffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0xad600000-0xb2afffff]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0x62c4100000-0x6d640fffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem 0xb2b00000-0xb7ffffff]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0xa4000000-0xa80fffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0xa8100000-0xad5fffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: bridge window [mem 0x5812000000-0x62b1ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0xad600000-0xb2afffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: bridge window [mem 0x62b2000000-0x6d51ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem 0xb2b00000-0xb7ffffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: bridge window [mem 0x6d52000000-0x77f1ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]: failed to expand by 0x12100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]: failed to add optional 12100000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 1 [mem 0x5800000000-0x580fffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 0 [mem 0xa4000000-0xa7ffffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 3 [mem 0x5810000000-0x5811ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: ROM [mem 0xa8000000-0xa807ffff pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 0 [mem 0xa8080000-0xa80bffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: BAR 0 [mem 0xa80c0000-0xa80c3fff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 5 [io  0x7000-0x707f]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 1 [mem 0x5800000000-0x580fffffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 0 [mem 0xa4000000-0xa7ffffff]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 3 [mem 0x5810000000-0x5811ffffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: ROM [mem 0xa8000000-0xa807ffff pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 0 [mem 0xa8080000-0xa80bffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: BAR 0 [mem 0xa80c0000-0xa80c3fff]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 1 [mem 0x5800000000-0x580fffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 0 [mem 0xa4000000-0xa7ffffff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 3 [mem 0x5810000000-0x5811ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: BAR 0 [mem 0xa8000000-0xa8003fff]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: ROM [mem 0xa8080000-0xa80fffff pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 0 [mem 0xa8040000-0xa807ffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: PCI bridge to [bus 63]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [io  0x7000-0x7fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [mem 0xa4000000-0xa80fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: PCI bridge to [bus 64-82]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [io  0x8000-0x8fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [mem 0xa8100000-0xad5fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [mem 0x5812000000-0x62b1ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: PCI bridge to [bus 83-a1]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [io  0x9000-0x9fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [mem 0xad600000-0xb2afffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [mem 0x62b2000000-0x6d51ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: PCI bridge to [bus a2-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [io  0xa000-0xafff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [mem 0xb2b00000-0xb7ffffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [mem 0x6d52000000-0x77f1ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: PCI bridge to [bus 62-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [io  0x7000-0xafff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [mem 0xa4000000-0xb80fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [mem 0x5800000000-0x77f1ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2: PCI bridge to [bus 61-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2:   bridge window [io  0x7000-0xafff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2:   bridge window [mem 0xa4000000-0xbbffffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2:   bridge window [mem 0x5800000000-0x77ffffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: PCI: No. 2 try to assign unassigned res
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: release child resource [mem 0x5800000000-0x580fffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: release child resource [mem 0x5810000000-0x5811ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem size 0x12000000 64bit pref] to [bus 63] add_size 12000000 add_align 10000000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem size 0x24000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem size 0x24000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]: failed to expand by 0x12000000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]: failed to add optional 12000000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 1 [mem 0x5800000000-0x580fffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 3 [mem 0x5810000000-0x5811ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 1 [mem 0x5800000000-0x580fffffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 3 [mem 0x5810000000-0x5811ffffff 64bit pref]: releasing
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 1 [mem 0x5800000000-0x580fffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: BAR 3 [mem 0x5810000000-0x5811ffffff 64bit pref]: assigned
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: can't assign; no space
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: failed to assign
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0: PCI bridge to [bus 63]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [io  0x7000-0x7fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [mem 0xa4000000-0xa80fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:00.0:   bridge window [mem 0x5800000000-0x5811ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0: PCI bridge to [bus 64-82]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [io  0x8000-0x8fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [mem 0xa8100000-0xad5fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:01.0:   bridge window [mem 0x5812000000-0x62b1ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0: PCI bridge to [bus 83-a1]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [io  0x9000-0x9fff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [mem 0xad600000-0xb2afffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:02.0:   bridge window [mem 0x62b2000000-0x6d51ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0: PCI bridge to [bus a2-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [io  0xa000-0xafff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [mem 0xb2b00000-0xb7ffffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:62:03.0:   bridge window [mem 0x6d52000000-0x77f1ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0: PCI bridge to [bus 62-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [io  0x7000-0xafff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [mem 0xa4000000-0xb80fffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:61:00.0:   bridge window [mem 0x5800000000-0x77f1ffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2: PCI bridge to [bus 61-c0]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2:   bridge window [io  0x7000-0xafff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2:   bridge window [mem 0xa4000000-0xbbffffff]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:00:01.2:   bridge window [mem 0x5800000000-0x77ffffffff 64bit pref]
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:61:00.0: enabling device (0000 -> 0003)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:62:00.0: enabling device (0000 -> 0003)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:62:01.0: enabling device (0000 -> 0003)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:62:01.0: pciehp: Slot #1 AttnBtn- PwrCtrl- MRL- AttnInd- PwrInd- HotPlug+ Surprise+ Interlock- NoCompl+ IbPresDis- LLActRep+
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:62:02.0: enabling device (0000 -> 0003)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:62:02.0: pciehp: Slot #2 AttnBtn- PwrCtrl- MRL- AttnInd- PwrInd- HotPlug+ Surprise+ Interlock- NoCompl+ IbPresDis- LLActRep+
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:62:03.0: enabling device (0000 -> 0003)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pcieport 0000:62:03.0: pciehp: Slot #3 AttnBtn- PwrCtrl- MRL- AttnInd- PwrInd- HotPlug+ Surprise+ Interlock- NoCompl+ IbPresDis- LLActRep+
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: extending delay after power-on from D3hot to 20 msec
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: nvidia 0000:63:00.0: AER: unmasked Uncorrectable Internal Error at probe
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: nvidia 0000:63:00.0: enabling device (0000 -> 0003)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: pci 0000:63:00.1: D0 power state depends on 0000:63:00.0
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: snd_hda_intel 0000:63:00.1: enabling device (0000 -> 0002)
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: snd_hda_intel 0000:63:00.1: Disabling MSI
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: snd_hda_intel 0000:63:00.1: Handle vga_switcheroo audio client
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: nvidia 0000:63:00.0: vgaarb: VGA decodes changed: olddecodes=io+mem,decodes=none:owns=none
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.4: New USB device found, idVendor=1532, idProduct=0f51, bcdDevice= 1.00
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: input: HDA NVidia HDMI/DP,pcm=3 as /devices/pci0000:00/0000:00:01.2/0000:61:00.0/0000:62:00.0/0000:63:00.1/sound/card3/input53
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: input: HDA NVidia HDMI/DP,pcm=7 as /devices/pci0000:00/0000:00:01.2/0000:61:00.0/0000:62:00.0/0000:63:00.1/sound/card3/input54
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: input: HDA NVidia HDMI/DP,pcm=8 as /devices/pci0000:00/0000:00:01.2/0000:61:00.0/0000:62:00.0/0000:63:00.1/sound/card3/input55
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: input: HDA NVidia HDMI/DP,pcm=9 as /devices/pci0000:00/0000:00:01.2/0000:61:00.0/0000:62:00.0/0000:63:00.1/sound/card3/input56
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.4: Product: Razer Core X V2 
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.4: Manufacturer: Razer     
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 7-1.4: SerialNumber: 8981B3B00000
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 8-1: new SuperSpeed Plus Gen 2x1 USB device number 4 using xhci_hcd
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: input: Razer      Razer Core X V2  as /devices/pci0000:00/0000:00:08.3/0000:c6:00.4/usb7/7-1/7-1.4/7-1.4:1.0/0003:1532:0F51.0010/input/input57
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 8-1: New USB device found, idVendor=8087, idProduct=5787, bcdDevice= 0.00
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 8-1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 8-1: Product: USB3 HUB
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: usb 8-1: Manufacturer: Intel Corporation
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: hub 8-1:1.0: USB hub found
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: hub 8-1:1.0: 4 ports detected
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: hid-generic 0003:1532:0F51.0010: input,hidraw5: USB HID v1.11 Keyboard [Razer      Razer Core X V2 ] on usb-0000:c6:00.4-1.4/input0
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: input: Razer      Razer Core X V2  as /devices/pci0000:00/0000:00:08.3/0000:c6:00.4/usb7/7-1/7-1.4/7-1.4:1.1/0003:1532:0F51.0011/input/input58
+2026-12-01T02:01:26-06:00 cachyos-x8664 kernel: hid-generic 0003:1532:0F51.0011: input,hidraw6: USB HID v1.11 Device [Razer      Razer Core X V2 ] on usb-0000:c6:00.4-1.4/input1
+2026-12-01T02:01:27-06:00 cachyos-x8664 kernel: nvidia 0000:63:00.0: external GPU detected (thunderbolt-attached=yes, external/untrusted=yes)
+2026-12-01T02:01:27-06:00 cachyos-x8664 kernel: [drm] [nvidia-drm] [GPU ID 0x00006300] Loading driver

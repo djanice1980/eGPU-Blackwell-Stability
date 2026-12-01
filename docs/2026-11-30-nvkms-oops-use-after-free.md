@@ -110,3 +110,32 @@ To test whether 620 causes the drops, I put the machine back on 615.78.08 with `
 
 So the drop is not 620-only. 620 may make it come sooner, but two 615 runs cannot show that.
 The cause of the drop is still open.
+
+## Dec 1 02:01: the drop also happens with the released game build (0.5.30)
+
+Log: [logs/2026-12-01-0201-egpu-link-drop-released-game-build.log](logs/2026-12-01-0201-egpu-link-drop-released-game-build.log).
+
+Back on 620.73.04 with C9 (kernel 7.3.6-3), first test after a clean boot: the SSAO case with the
+game built from its v0.5.30 tag (source compared byte for byte against the tag), the NVIDIA card
+named in the settings. It dropped in the first run, 11.4 s in, at game vblank 3062. Same
+signature: retimer disconnected, `Link Down`, device disconnected, Xid 79 and 154, link back 6 s
+later. The NVKMS-close oops (`DisableVblankSemControl`) followed 5 s after the drop, as on Nov 30
+22:34. C9 held again (C7 printed GPU ID 0x00006300).
+
+So the game's uncommitted code (its sections 117 to 119) is not the cause either. What the
+record now rules out as the single cause:
+
+| Suspect | Why it is out |
+|---|---|
+| Driver 620.73.04 | dropped on 620.70.06 (18:20) and 615.78.08 (23:39) |
+| Kernel 7.3.6-3 | the 18:20 drop was before the 21:15 update, on 7.3.4 |
+| The eGPU patches | the 18:20 drop was on an unpatched module |
+| The game's new code | the released 0.5.30 dropped (this run) |
+
+Every drop so far (6 of 8 SSAO runs on the NVIDIA card) was the SSAO case under gamescope's
+headless backend at 120 Hz, with gamescope itself on the NVIDIA card too. That test harness dates
+from Nov 28, and every game log kept from Nov 28 has ambient occlusion off. The clean SSAO runs of
+Nov 24 to 27 predate the harness. So SSAO under headless gamescope may never have run before the
+first drop on Nov 30 18:19. Not yet tested: the SSAO case on the NVIDIA card outside gamescope.
+
+My power log did not capture this drop: I started it after the card had already gone.
