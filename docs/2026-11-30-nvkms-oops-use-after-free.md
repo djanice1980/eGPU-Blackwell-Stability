@@ -88,3 +88,25 @@ SSAO case (`occlusion = ssao`, `scale = 2`) in headless gamescope at 120 Hz, abo
 game vblank 3253, 3360 and 3315. The two cases before it (no SSAO) never dropped. Each drop is
 the whole Thunderbolt device (retimers and router), with the enclosure's USB hub following ~2.7 s
 later, and the link returns by itself ~5 s later.
+
+## Nov 30 23:39: the SSAO drop also happens on 615.78.08
+
+Log: [logs/2026-11-30-2339-egpu-link-drop-615-gem-free-oops.log](logs/2026-11-30-2339-egpu-link-drop-615-gem-free-oops.log).
+
+To test whether 620 causes the drops, I put the machine back on 615.78.08 with `patches-615.78.08`
+(no C9; it is 620-only).
+
+- First pass (s118): the SSAO case ran clean, but it stops at `--frames 5100`.
+- Second pass (s119), same settings: the SSAO case dropped at game vblank 5659, 54 s in. Same
+  signature as on 620: `Link Down`, the Thunderbolt device disconnected, Xid 79 and 154, link back
+  a few seconds later.
+- Two oopses followed (gamescope-wl, then Xwayland), both in `__nv_drm_gem_nvkms_memory_free` ->
+  `FreeMemory` -> `down`: the `nv_dev` use-after-free C9 fixes, here on a driver without C9.
+
+| Driver | SSAO runs | Result |
+|---|---|---|
+| 620.70.06 / 620.73.04 | 3 | all dropped at vblank 3253-3360 (~15 s) |
+| 615.78.08 | 2 | one survived to its 5100-frame limit; one dropped at 5659 (54 s) |
+
+So the drop is not 620-only. 620 may make it come sooner, but two 615 runs cannot show that.
+The cause of the drop is still open.
