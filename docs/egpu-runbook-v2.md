@@ -3567,9 +3567,9 @@ ended in a GPF in `nvkms_sema_down` ("reboot is needed").
   compositor and a game held buffers: no fault in the GEM path, and the C7 line prints the right
   GPU ID. A different crash still follows a removal (an NVKMS client closing its file); it has no
   fix yet. See [the oops notes](2026-11-30-nvkms-oops-use-after-free.md).
-- **Still open:** what drops the USB4 link. The trigger is one game's ambient occlusion pass; the
-  driver version, the kernel, these patches, GPU power draw, enclosure power loss and a loose cable
-  are ruled out. The mechanism is unknown.
+- **Still open:** what drops the USB4 link. The drops go with a hidden compositor running on the
+  card (Dec 1 entry below); the driver version, the kernel, these patches, GPU power draw,
+  enclosure power loss and a loose cable are ruled out. The mechanism is unknown.
 
 **Install:** the C9 commit is already on `egpu-620.73.04-auto` in `~/open-gpu-kernel-modules`, so
 `sudo nvidia-egpu-rebuild --force`, then reboot.
@@ -3584,9 +3584,23 @@ ended in a GPF in `nvkms_sema_down` ("reboot is needed").
 
 Full notes and logs: [2026-11-30-nvkms-oops-use-after-free.md](2026-11-30-nvkms-oops-use-after-free.md).
 
-- **Trigger:** the VF4FT recomp's ambient occlusion (SSAO) case on the NVIDIA card. 8 drops in
-  10 such runs on Nov 30 and Dec 1; none in any other case, including the same build with SSAO
-  off (5 runs) and the game's older 0.5.23 with SSAO on (first runs clean, bisect in progress).
+- **Trigger (corrected Dec 1 afternoon):** a hidden test compositor running on the NVIDIA card,
+  not the game. gamescope's headless backend and a nested `kwin_wayland --virtual` both pick the
+  eGPU by themselves. All 16 drops of Nov 30 and Dec 1 came within 230 s of such a compositor
+  starting. With the nested KWin forced onto the Radeon and the game still on the eGPU: 30
+  sessions, 240 runs, no drop. My morning reading ("the ambient occlusion case") was wrong: the
+  same build and settings later ran 5 times clean and dropped on the 6th, and game versions
+  0.5.23 to 0.5.30 all dropped or all ran clean depending on the boot. It matches the September
+  finding at the top of this runbook that KWin cannot render on the eGPU. Synopsis from the
+  game's session, with the reproduction and the environment variable that keeps KWin off the
+  card: [2026-12-01-egpu-drop-synopsis.md](2026-12-01-egpu-drop-synopsis.md).
+- **Rule:** never let a compositor land on the eGPU, hidden or not. Nested KWin:
+  `__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json` in its environment
+  (unset again for the application). gamescope: `--prefer-vk-device 1002:1586` is the candidate,
+  not yet verified.
+- **Lead, not proven:** in the four crashes I saved, the faulting process was the compositor in
+  three (gamescope twice, kwin_wayland once) and the game in one, each time in NVKMS's
+  vblank-semaphore control. So these processes were NVKMS clients of a card with no display.
 - **Ruled out as the single cause:** driver version (dropped on 620.70.06, 620.73.04 and
   615.78.08), kernel (7.3.4 and 7.3.6-3), my patches (dropped on an unpatched module), the
   Nov 30 system update (the first drop came 54 minutes before it), gamescope (dropped under a

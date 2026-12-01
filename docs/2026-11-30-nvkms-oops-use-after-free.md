@@ -212,3 +212,29 @@ has no charge-state change at any of the seven drops, and the PD contract on `po
 standing offer from the enclosure.
 
 Why it happens in the SSAO case and no other is still unexplained.
+
+## Dec 1 afternoon: the drops go with a compositor on the card, not with SSAO
+
+Summary from the game's session: [2026-12-01-egpu-drop-synopsis.md](2026-12-01-egpu-drop-synopsis.md).
+
+Every section above names the SSAO case as the trigger. That was wrong. The game's session ran
+the controls I had not: game versions 0.5.23 to 0.5.30 all dropped or all ran clean depending on
+the boot, and the SSAO case itself ran 5 times clean before dropping on the 6th. What all 16
+drops share is a hidden compositor running on the eGPU: gamescope's headless backend or a nested
+`kwin_wayland --virtual`, both of which pick the NVIDIA card by themselves. With the nested KWin
+forced onto the Radeon and the game still rendering on the eGPU, 30 sessions (240 runs) were
+clean; the control in the same boot dropped in its 19th session.
+
+I had the pieces and did not join them: the first lines of the runbook have said since September
+that KWin cannot render on this eGPU, and I noted at 02:12 that a compositor was on the card in
+every drop I could check, then went on to instrument the link instead of moving the compositor.
+
+In the four crashes saved here the faulting process was gamescope (22:34), gamescope-eis
+(02:01), kwin_wayland (02:12) and the game (02:25), each in NVKMS's vblank-semaphore control.
+So the compositor was an NVKMS client of a card that drives no display. Whether that use is what
+takes the link down is not shown.
+
+The mechanism is still unknown. The link-side findings above stand: the USB4 link goes first
+with nothing logged before it, the card is nearly idle, its PCIe link does not change speed, and
+the enclosure keeps power.
+

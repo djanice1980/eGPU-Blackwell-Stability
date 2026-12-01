@@ -20,12 +20,16 @@ iGPU — including GL titles, now without clock locks once `NVreg_DynamicPowerMa
 loss) — but a working scanout report on other AMD USB4 hardware means that failure is
 host-platform-specific, not universal; see the runbook.
 
-**Open issue (Dec 1):** one workload, a game's ambient occlusion pass, makes the enclosure drop
-off the USB4 link within seconds to minutes, with the card nearly idle (27 W). The link returns
-by itself about 6 s later. After such a drop the kernel still crashes when a program that held
-the card exits (an NVKMS client closing its file), so a reboot is needed. The cause of the drop
-is not found yet; what is ruled out is in
-[docs/2026-11-30-nvkms-oops-use-after-free.md](docs/2026-11-30-nvkms-oops-use-after-free.md).
+**Open issue (Dec 1): keep compositors off the eGPU.** A compositor running on the card
+(gamescope's headless backend or a nested `kwin_wayland --virtual`, which both pick the NVIDIA
+card by themselves) goes with the enclosure dropping off the USB4 link within seconds to
+minutes, with the card nearly idle (27 W). The link returns by itself about 6 s later. With
+the compositor forced onto the integrated GPU and the application still rendering on the eGPU,
+240 runs were clean. The mechanism is not known. After a drop the kernel still crashes when a
+program that held the card exits (an NVKMS client closing its file), so a reboot is needed.
+Summary and how to keep a compositor off the card:
+[docs/2026-12-01-egpu-drop-synopsis.md](docs/2026-12-01-egpu-drop-synopsis.md); my own logs and
+what is ruled out: [docs/2026-11-30-nvkms-oops-use-after-free.md](docs/2026-11-30-nvkms-oops-use-after-free.md).
 
 ## Quick start
 
