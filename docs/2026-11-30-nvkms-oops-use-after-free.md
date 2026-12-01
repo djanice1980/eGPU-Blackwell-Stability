@@ -1,0 +1,59 @@
+# Nov 30 21:54: oops in nvidia-modeset after an eGPU link drop (use-after-free of `nv_dev`)
+
+Log: [logs/2026-11-30-2154-egpu-link-drop-nvkms-oops.log](logs/2026-11-30-2154-egpu-link-drop-nvkms-oops.log). Driver: 620.73.04 with
+`patches-620.73.04` (first boot on it).
+
+## Sequence
+
+| Time | Event |
+|---|---|
+| 21:54:35 | USB4 link lost: host and device retimers disconnected, `pciehp: Link Down / Card not present`. |
+| 21:54:35 | `nv_drm_remove()`: G10 lost path (`gpuLost=true`) runs `nv_drm_dev_destroy_lost()`, which ends in `nv_drm_free(nv_dev)`. |
+| 21:54:35 | RM handles the loss cleanly: Xid 79, C5 sink (`detector_class=1`), C8 skips PTE/PDE/TLB writes, C7 log-once. |
+| 21:54:35 | `master_drop on an unplugged device ... (C7)` prints **GPU ID 0x000003d8**. The eGPU is 0x00006300, so this line already reads the freed `nv_dev`. |
+| 21:54:35 | gamescope-wl aborts (SIGABRT, core dumped). |
+| 21:54:39 | gamescope's exit releases a dma-buf: `drm_gem_dmabuf_release` -> `__nv_drm_gem_nvkms_memory_free` -> `nvKms->freeMemory(nv_dev->pDevice, ...)` -> `FreeMemory` -> `nvKmsKapiFreeRmHandle` -> `nvkms_sema_down(device->pSema)` -> **GPF in `__down_common`** on a non-canonical address. "Fixing recursive fault but reboot is needed!" |
+| 21:54:40 | The link returns by itself; the GPU re-probes and `external GPU detected`. |
+
+## Root cause
+
+The `struct nv_drm_device` wrapper is freed when the device is removed, but the DRM objects
+that point at it live on. These include GEM objects, dma-bufs and the open `drm_file`s. The
+`drm_device` itself stays alive because `drm_open` and the dma-buf export each hold a
+reference, so `drm_dev_put()` in the removal path is not the final put. `nv_dev` has no such
+reference: it is freed immediately.
+
+- G10 lost path (`nv_drm_dev_destroy_lost`): sets `nv_dev->pDevice = NULL`, then
+  `drm_dev_put(dev)` and `nv_drm_free(nv_dev)`.
+- NVIDIA's normal path (`nv_drm_dev_destroy`, unchanged since 615): `nv_drm_dev_unload()` (which
+  calls `freeDevice` and NULLs `pDevice`), then `drm_dev_put(dev)` and `nv_drm_free(nv_dev)`. The
+  same lifetime bug exists upstream on any removal while a client still holds buffers. G10 did
+  not introduce it, and it does not avoid it either.
+
+When the last holder (here gamescope's exit) drops its buffer, the GEM `.free` callback reads
+`nv_gem->nv_dev` from freed memory. The memory had been reused, so `pDevice` was garbage, and
+`FreeMemory` took a semaphore inside it.
+
+## Proposed fix (not yet implemented)
+
+1. Tie `nv_dev`'s lifetime to the `drm_device`: free it from a DRM-managed release action
+   (`drmm_add_action`, which runs at the final `drm_dev_put`) instead of in `nv_drm_remove`,
+   in both the lost and the normal paths. If registering the action fails, leak `nv_dev`
+   rather than free it early.
+2. Make the GEM free paths safe once removal has cleared `nv_dev->pDevice`. With `pDevice ==
+   NULL`, skip every `nvKms->` call and free only the driver's own wrappers.
+   `RmGc6BlockerRefCntDec` dereferences `device` without a NULL check. `FreeMemory` and
+   `UnmapMemory` already return early on NULL. Audit `nvidia-drm-gem-dma-buf.c`, `-fb.c` and
+   `-fence.c` for the same pattern.
+3. The C7 `master_drop` / `master_set` hooks read `nv_dev` after removal. They are covered by
+   (1), because `nv_dev` then stays valid until the last file closes.
+
+Leaked on the lost path: the per-buffer `NvKmsKapiMemory` structs and their RM handles, which
+belong to a dead device. This is the same bounded leak G10 already accepts for the
+`NvKmsKapiDevice`.
+
+## Open
+
+- **Link drop cause:** both drops on Nov 30 lost the USB4 link itself. The one that preceded
+  the frozen shutdown and the EC drain was on the unpatched driver. Cable, enclosure power or
+  host port are all unproven.
