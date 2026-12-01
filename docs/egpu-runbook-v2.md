@@ -3563,9 +3563,13 @@ ended in a GPF in `nvkms_sema_down` ("reboot is needed").
 - **Analysis:** `docs/2026-11-30-nvkms-oops-use-after-free.md`; log in `docs/logs/`.
 - **Build:** clean on 7.3.6-3-cachyos. The seven patches apply to a pristine tag and match the
   built tree.
-- **Status:** not yet installed or tested. A real test is a removal while gamescope or a game holds
-  buffers.
-- **Still open:** what drops the USB4 link (cable, enclosure power or host port; none proven).
+- **Status:** confirmed in four real removals (Nov 30 22:34; Dec 1 02:01, 02:12, 02:25) while a
+  compositor and a game held buffers: no fault in the GEM path, and the C7 line prints the right
+  GPU ID. A different crash still follows a removal (an NVKMS client closing its file); it has no
+  fix yet. See [the oops notes](2026-11-30-nvkms-oops-use-after-free.md).
+- **Still open:** what drops the USB4 link. The trigger is one game's ambient occlusion pass; the
+  driver version, the kernel, these patches, GPU power draw, enclosure power loss and a loose cable
+  are ruled out. The mechanism is unknown.
 
 **Install:** the C9 commit is already on `egpu-620.73.04-auto` in `~/open-gpu-kernel-modules`, so
 `sudo nvidia-egpu-rebuild --force`, then reboot.
@@ -3575,3 +3579,31 @@ ended in a GPF in `nvkms_sema_down` ("reboot is needed").
 - `zstdcat $(modinfo -n nvidia-drm) | strings | grep -c "Failed to register device release action"`
   gives 1 (0 means C9 is not in the installed module).
 - `journalctl -k -b | grep -i "external GPU detected"`.
+
+## Dec 1 — the link drops trace to one workload; C9 confirmed; widget becomes GPU Monitor
+
+Full notes and logs: [2026-11-30-nvkms-oops-use-after-free.md](2026-11-30-nvkms-oops-use-after-free.md).
+
+- **Trigger:** the VF4FT recomp's ambient occlusion (SSAO) case on the NVIDIA card. 8 drops in
+  10 such runs on Nov 30 and Dec 1; none in any other case, including the same build with SSAO
+  off (5 runs) and the game's older 0.5.23 with SSAO on (first runs clean, bisect in progress).
+- **Ruled out as the single cause:** driver version (dropped on 620.70.06, 620.73.04 and
+  615.78.08), kernel (7.3.4 and 7.3.6-3), my patches (dropped on an unpatched module), the
+  Nov 30 system update (the first drop came 54 minutes before it), gamescope (dropped under a
+  hidden KWin too), GPU power (27 W, P8 at the drop), a PCIe link speed change (Gen3 x4 on every
+  100 ms sample), Thunderbolt runtime suspend, a missing Gen3 cap, laptop power, enclosure power
+  loss and a loose cable (the enclosure's USB 2.0 devices outlive the USB4 link by 2.3 s).
+- **What the host sees:** a plain hot unplug of the USB4 link with nothing before it, then a
+  reset of the whole port 2.3 s later, and everything back about 6 s after the drop.
+- **C9:** held in four real removals. The GEM-path use-after-free is gone.
+- **Still crashes after a drop:** gamescope or KWin closing `/dev/nvidia-modeset` faults in
+  `DisableVblankSemControl`. No fix yet (planned as C10). Reboot after any drop.
+- **After a drop the card is uncapped:** the modules are still held, so the cap script skips the
+  Gen3 retrain on the re-attach and the card idles at Gen1 until the next boot.
+- **Capturing a drop:** save the kernel log at once (`journalctl -k -b -o short-precise`); the
+  driver's messages after a drop push the journal past its size limit within the hour. Useful
+  instruments: `echo 'module thunderbolt +p' | sudo tee /sys/kernel/debug/dynamic_debug/control`,
+  and `nvidia-smi --query-gpu=timestamp,power.draw,pstate,pcie.link.gen.current --format=csv -lms 100`.
+- **Widget:** renamed to GPU Monitor and now shows the integrated AMD GPU's usage, VRAM, shared
+  memory, temperature and package power (`widget/`, v1.6.0). `tools/widget-render-test.sh`
+  renders its panel offscreen for a check without restarting plasmashell.

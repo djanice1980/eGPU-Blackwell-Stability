@@ -90,4 +90,5 @@ been tested by a removal while a client holds buffers.
 - **Other overlap checked:** NVIDIA's 620 `nvidia-drm-drv.c` changes are new connector properties and
   an HDCP event worker, not teardown, so C5 G10 and C7 are unaffected. The `nv.c` lost-device change
   (`bRemove` now uses `NV_IS_DEVICE_INACCESSIBLE`) is outside my hunks.
-- **Runtime:** not yet tested. Installed by re-running the hook for 7.3.6-3-cachyos, then rebooting.
+- **Runtime:** in use since Nov 30. Detection, the C5 sink, C7 and C8 all ran in the Nov 30 21:54
+  link drop and in four later ones.

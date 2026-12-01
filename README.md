@@ -20,6 +20,13 @@ iGPU — including GL titles, now without clock locks once `NVreg_DynamicPowerMa
 loss) — but a working scanout report on other AMD USB4 hardware means that failure is
 host-platform-specific, not universal; see the runbook.
 
+**Open issue (Dec 1):** one workload, a game's ambient occlusion pass, makes the enclosure drop
+off the USB4 link within seconds to minutes, with the card nearly idle (27 W). The link returns
+by itself about 6 s later. After such a drop the kernel still crashes when a program that held
+the card exits (an NVKMS client closing its file), so a reboot is needed. The cause of the drop
+is not found yet; what is ruled out is in
+[docs/2026-11-30-nvkms-oops-use-after-free.md](docs/2026-11-30-nvkms-oops-use-after-free.md).
+
 ## Quick start
 
 ```sh

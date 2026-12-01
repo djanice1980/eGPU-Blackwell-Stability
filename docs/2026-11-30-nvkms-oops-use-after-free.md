@@ -34,7 +34,7 @@ When the last holder (here gamescope's exit) drops its buffer, the GEM `.free` c
 `nv_gem->nv_dev` from freed memory. The memory had been reused, so `pDevice` was garbage, and
 `FreeMemory` took a semaphore inside it.
 
-## Fix: C9 (`patches-620.73.04/09-C9-nv-dev-lifetime-after-removal.patch`), built Nov 30, untested
+## Fix: C9 (`patches-620.73.04/09-C9-nv-dev-lifetime-after-removal.patch`), built Nov 30, confirmed in four removals since
 
 1. Tie `nv_dev`'s lifetime to the `drm_device`: free it from a DRM-managed release action
    (`drmm_add_action`, which runs at the final `drm_dev_put`) instead of in `nv_drm_remove`,
