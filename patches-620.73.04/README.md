@@ -1,9 +1,9 @@
 # Patches for NVIDIA open-gpu-kernel-modules 620.73.04
 
-This is the `../patches-615.78.08/` set ported to 620.73.04 on 2026-11-30. 620.73.04 reached CachyOS
-on Nov 7 with no matching set, so the `nvidia-egpu-rebuild` hook fell back to an UNPATCHED build
-(`FALLBACK_UNPATCHED=yes`) and the eGPU ran without these patches from then until this set was
-installed.
+This is the `../patches-615.78.08/` set ported to 620.73.04 on 2026-11-30. NVIDIA 620 first reached CachyOS
+on Nov 7 as 620.70.06 (from 615.78.08), and 620.73.04 followed on Nov 30. Neither had a matching
+set, so the `nvidia-egpu-rebuild` hook fell back to an UNPATCHED build (`FALLBACK_UNPATCHED=yes`)
+and the eGPU ran without these patches from Nov 7 until this set was installed.
 
 Six patches came over from 615: E1, C2, C3, C5, C7 and C8. C9 (added Nov 30) is new. NVIDIA's own 620 changes supersede C4 and C6, so
 I dropped both. The file names are kept from 615 for traceability (`06-C5-crash-safety-615.71.09.patch`

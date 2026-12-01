@@ -3499,7 +3499,8 @@ shortcuts while the screen is locked, so the rescue only works after unlocking; 
 
 ## Nov 30 — NVIDIA 620.73.04: running UNPATCHED since Nov 7; set ported; hook re-port gap fixed
 
-The Nov 7 update moved `nvidia-utils` to 620.73.04. With no `patches-620.73.04/` the hook did what
+The Nov 7 update moved `nvidia-utils` from 615.78.08 to 620.70.06, and the Nov 30 update to
+620.73.04 (pacman.log; an earlier version of this entry said 620.73.04 for Nov 7). With no `patches-620.73.04/` the hook did what
 `FALLBACK_UNPATCHED=yes` says: it built the pristine tag ("OK: nvidia 620.73.04 installed for
 7.3.6-3-cachyos ... -- UNPATCHED"). So the eGPU has run with none of E1/C2/C3/C5/C7/C8 since then.
 
