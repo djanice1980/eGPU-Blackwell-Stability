@@ -54,6 +54,7 @@ PlasmoidItem {
     property real igpuGttUsed: 0.0
     property real igpuGttTotal: 0.0
     property int igpuTemp: 0
+    property int igpuPkgPwr: 0      // whole APU package (CPU + GPU), not the GPU alone
 
     // One telemetry block (usage bar, memory bar, a detail row, temperature), used for both
     // GPUs. An inline component cannot see `root`, so everything arrives through properties.
@@ -69,6 +70,8 @@ PlasmoidItem {
         property bool detailLeftHot: false
         property bool detailRightHot: false
         property int temp: 0
+        property string footLabel: ""   // optional last row, hidden when empty
+        property string footValue: ""
 
         Layout.minimumWidth: 150
         Layout.rightMargin: Kirigami.Units.gridUnit * 0.25
@@ -207,6 +210,28 @@ PlasmoidItem {
                 opacity: temp >= 70 ? 1.0 : 0.8
             }
         }
+
+        // Optional last row (iGPU: package power)
+        RowLayout {
+            Layout.fillWidth: true
+            visible: footLabel !== ""
+
+            QQC2.Label {
+                text: footLabel
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                opacity: 0.8
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            QQC2.Label {
+                text: footValue
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                opacity: 0.8
+            }
+        }
     }
 
     P5Support.DataSource {
@@ -244,6 +269,7 @@ PlasmoidItem {
                     root.igpuGttUsed = parsed.igpu_gtt_used || 0.0;
                     root.igpuGttTotal = parsed.igpu_gtt_total || 0.0;
                     root.igpuTemp = parsed.igpu_temp || 0;
+                    root.igpuPkgPwr = parsed.igpu_pkg_pwr || 0;
 
                     root.initialLoaded = true;
                 } catch(e) {
@@ -444,6 +470,8 @@ PlasmoidItem {
                         detailLeft: root.tr("Shared")
                         detailRight: (root.igpuGttUsed / 1024).toFixed(1) + " / " + (root.igpuGttTotal / 1024).toFixed(0) + " GB"
                         temp: root.igpuTemp
+                        footLabel: root.igpuPkgPwr > 0 ? root.tr("Package power") : ""
+                        footValue: root.igpuPkgPwr + " W"
                     }
                 }
 

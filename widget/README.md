@@ -7,7 +7,7 @@ setup:
   authorization state, driver state, GPU utilization, power draw, VRAM, temperature, and
   PCIe RX/TX throughput.
 - **Integrated GPU** (AMD, through the `amdgpu` driver): utilization, dedicated VRAM,
-  shared memory (GTT) and temperature.
+  shared memory (GTT), temperature and the APU's package power.
 
 It was called "Blackwell eGPU Status" until v1.6.0. The applet's ID
 (`com.github.blackwellegpu.status`) and the backend's file name are unchanged, so an
@@ -47,9 +47,9 @@ This fork keeps the excellent status panel and deletes every side effect:
   "Hybrid Offload" back to "Standby" — a free health indicator.
 - **Integrated GPU telemetry added (v1.6.0).** The backend reads `gpu_busy_percent`,
   `mem_info_vram_*`, `mem_info_gtt_*` and the hwmon temperature from the `amdgpu` device in
-  sysfs: plain file reads, no tool and no root. It shows no power figure for the integrated
-  GPU, because on an APU the driver's power reading is the whole chip's package power, not
-  the GPU's. With another driver (Intel) those files do not exist and the widget shows the
+  sysfs: plain file reads, no tool and no root. The driver's power reading on an APU is the
+  whole chip's package power (CPU and GPU together), so the widget shows it in its own row
+  labeled "Package power", not beside the usage figure as it does for the eGPU. With another driver (Intel) those files do not exist and the widget shows the
   name and status only.
 - **"Speed" (PCIe link) field removed** — `LnkSta` on a Thunderbolt-tunneled device is
   virtualized by the TB controller and does not reflect real bandwidth. Showing it

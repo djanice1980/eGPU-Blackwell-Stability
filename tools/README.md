@@ -81,3 +81,9 @@ kscreen-doctor, python3 and sudo. Output goes to `~/frl-switch-<stamp>.log`.
 
 ## hdmi-frl-links.py (Sep 28)
 Splits `hdmi-frl-switch-capture.sh` logs into individual trained links and shows each one's training timing (LTP request -> pass, PASSED -> FRL_START) and its outcome: locked N ms after FRL_START, or torn down unlocked after N s. Usage: `python3 tools/hdmi-frl-links.py ~/frl-switch-*.log`.
+
+## widget-render-test.sh (Dec 1)
+Renders the GPU Monitor widget's panel offscreen to a PNG with live values from this machine, to check a
+change to `widget/` without restarting plasmashell or opening a window. It loads `main.qml` in a plain
+Qt Quick harness under the offscreen platform and prints the values the panel received.
+Usage: `tools/widget-render-test.sh [out.png]`. Needs `qml6` (qt6-declarative) and python3.
