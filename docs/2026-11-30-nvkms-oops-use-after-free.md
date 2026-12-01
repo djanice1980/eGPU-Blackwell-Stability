@@ -238,3 +238,11 @@ The mechanism is still unknown. The link-side findings above stand: the USB4 lin
 with nothing logged before it, the card is nearly idle, its PCIe link does not change speed, and
 the enclosure keeps power.
 
+## Dec 1 evening: C10 for the NVKMS-close crash
+
+The crash described under "Nov 30 22:34" has a patch now:
+`patches-620.73.04/10-C10-nvkms-revoke-clients-on-gpu-loss.patch`, described in
+[that set's README](../patches-620.73.04/README.md). It frees the user clients' device references
+inside `nvkms_remove()`, before nvidia.ko destroys the mappings they would otherwise walk at
+close. Built, not yet tested in a real removal.
+

@@ -1,0 +1,283 @@
+From 3697e71f4025c3684a6715615a35ed0f2dc1aca5 Mon Sep 17 00:00:00 2001
+From: egpu <egpu@local>
+Date: Tue, 1 Dec 2026 15:12:53 -0600
+Subject: [PATCH] C10: revoke user NVKMS clients when the GPU is lost
+
+nvkms_remove() only forwards the removal to nvidia-drm. NVIDIA's comment there:
+"Eventually, this function should also terminate all NVKMS clients and free the
+NVDevEvoRec. Until that is implemented, all NVKMS clients must be closed before a
+device is removed." On an eGPU that falls off the bus they are not closed, and
+nv_pci_remove_helper() deliberately does not wait for them. nvidia.ko then stops
+the device and destroys RM state and every CPU mapping NVKMS got from it. When a
+client later closes /dev/nvidia-modeset, or calls an ioctl, NVKMS walks that
+state: seen four times on Nov 30 and Dec 1 as a page fault in
+DisableVblankSemControl() on the unmapped vblank semaphore surface (gamescope,
+gamescope-eis, kwin_wayland, and a game through the DISABLE ioctl).
+
+nvidia_modeset_remove() runs first in nv_pci_remove_helper(), before RM is torn
+down. So, when the GPU is lost (the same nvkms_is_gpu_lost() test nvidia-drm's
+G10 path uses), do the client side of the teardown there, while every mapping is
+still valid:
+
+- nvKmsGpuLost(gpuId), new, called under nvkms_lock: marks the NVDevEvoRec lost,
+  takes it off the device list (a GPU that returns gets a new one instead of
+  this one), stops its two timers, and frees each user-space client's reference
+  with FreeDeviceReference(), as NVIDIA's nvRevokeDevice() does. A revoked
+  client's device handle is stale: its ioctls fail in GetPerOpenDev() and its
+  close finds nothing to free. Kernel clients (nvidia-drm through kapi) are left
+  alone; G10 keeps that reference on purpose, so the device normally stays
+  allocated, lost and unlisted.
+- nvExceedsTimeoutUSec(): every NVKMS wait on hardware uses this helper (17
+  callers). For a lost device it reports the timeout at once, so the teardown
+  does not sleep through seconds-long waits back to back.
+- ReleaseModesetOwnership(): no RestoreConsole() on a lost device. It would try
+  a modeset on dead hardware and, when that fails, call nvRevokeDevice() from
+  inside FreeDeviceReference() for the same pOpenDev.
+
+A normal (not lost) removal is unchanged.
+
+Not covered: a kernel thread or timer of NVKMS that touches the lost device
+after RM is gone (none seen), and the full nvFreeDevEvo() teardown on lost
+hardware, which runs only if no kernel client holds the device.
+---
+ .../nvidia-modeset/nvidia-modeset-linux.c     |  17 +++
+ kernel-open/nvidia-modeset/nvkms.h            |   3 +
+ src/nvidia-modeset/exports_link_command.txt   |   2 +-
+ src/nvidia-modeset/include/nvkms-types.h      |   8 ++
+ src/nvidia-modeset/include/nvkms-utils.h      |  12 +++
+ .../os-interface/include/nvkms.h              |   3 +
+ src/nvidia-modeset/src/nvkms.c                | 101 +++++++++++++++++-
+ 7 files changed, 144 insertions(+), 2 deletions(-)
+
+diff --git a/kernel-open/nvidia-modeset/nvidia-modeset-linux.c b/kernel-open/nvidia-modeset/nvidia-modeset-linux.c
+index f7dee826..73a27946 100644
+--- a/kernel-open/nvidia-modeset/nvidia-modeset-linux.c
++++ b/kernel-open/nvidia-modeset/nvidia-modeset-linux.c
+@@ -890,11 +890,28 @@ static void nvkms_resume(NvU32 gpuId)
+ 
+ static void nvkms_remove(NvU32 gpuId)
+ {
++    /* Sampled first: the same answer nvidia-drm acts on in nvKmsKapiRemove(). */
++    const NvBool gpuLost = nvkms_is_gpu_lost(gpuId);
++
+     nvKmsKapiRemove(gpuId);
+ 
+     // Eventually, this function should also terminate all NVKMS clients and
+     // free the NVDevEvoRec. Until that is implemented, all NVKMS clients must
+     // be closed before a device is removed.
++
++    /*
++     * C10: on a surprise removal the clients are not closed, and cannot be.
++     * Revoke the user clients' references to the device now, while nvidia.ko
++     * has not yet torn down RM and the mappings NVKMS got from it.  A normal
++     * removal is left as NVIDIA wrote it.  Locks as in nvkms_close().
++     */
++    if (gpuLost) {
++        nvkms_read_lock_pm_lock();
++        down(&nvkms_lock);
++        nvKmsGpuLost(gpuId);
++        up(&nvkms_lock);
++        nvkms_read_unlock_pm_lock();
++    }
+ }
+ 
+ static void nvkms_probe(const nv_gpu_info_t *gpu_info)
+diff --git a/kernel-open/nvidia-modeset/nvkms.h b/kernel-open/nvidia-modeset/nvkms.h
+index d350ef75..bb6becfa 100644
+--- a/kernel-open/nvidia-modeset/nvkms.h
++++ b/kernel-open/nvidia-modeset/nvkms.h
+@@ -105,6 +105,9 @@ NvBool nvKmsKapiGetFunctionsTableInternal
+ 
+ void nvKmsKapiSuspendResume(NvBool suspend);
+ void nvKmsKapiRemove(NvU32 gpuId);
++
++/* C10: called with nvkms_lock held when the GPU was removed without warning. */
++void nvKmsGpuLost(NvU32 gpuId);
+ void nvKmsKapiProbe(const nv_gpu_info_t *gpu_info);
+ 
+ NvBool nvKmsGetBacklight(NvU32 display_id, void *drv_priv, NvU32 *brightness);
+diff --git a/src/nvidia-modeset/exports_link_command.txt b/src/nvidia-modeset/exports_link_command.txt
+index 76064078..df42d6c8 100644
+--- a/src/nvidia-modeset/exports_link_command.txt
++++ b/src/nvidia-modeset/exports_link_command.txt
+@@ -1 +1 @@
+- --undefined=nvKmsIoctl --undefined=nvKmsClose --undefined=nvKmsOpen --undefined=nvKmsModuleLoad --undefined=nvKmsModuleUnload --undefined=nvKmsSuspend --undefined=nvKmsResume --undefined=nvKmsGetProcFiles --undefined=nvKmsReadConf --undefined=nvKmsKapiHandleEventQueueChange --undefined=nvKmsKapiGetFunctionsTableInternal --undefined=nvKmsKapiProbe --undefined=nvKmsKapiRemove --undefined=nvKmsKapiSuspendResume --undefined=nvKmsSetBacklight --undefined=nvKmsGetBacklight --undefined=nvKmsKapiF16ToF32Internal --undefined=nvKmsKapiF32ToF16Internal --undefined=nvKmsKapiF32MulInternal --undefined=nvKmsKapiF32DivInternal --undefined=nvKmsKapiF32AddInternal --undefined=nvKmsKapiF32ToUI32RMinMagInternal --undefined=nvKmsKapiUI32ToF32Internal
++ --undefined=nvKmsIoctl --undefined=nvKmsClose --undefined=nvKmsOpen --undefined=nvKmsModuleLoad --undefined=nvKmsModuleUnload --undefined=nvKmsSuspend --undefined=nvKmsResume --undefined=nvKmsGetProcFiles --undefined=nvKmsReadConf --undefined=nvKmsKapiHandleEventQueueChange --undefined=nvKmsKapiGetFunctionsTableInternal --undefined=nvKmsKapiProbe --undefined=nvKmsKapiRemove --undefined=nvKmsGpuLost --undefined=nvKmsKapiSuspendResume --undefined=nvKmsSetBacklight --undefined=nvKmsGetBacklight --undefined=nvKmsKapiF16ToF32Internal --undefined=nvKmsKapiF32ToF16Internal --undefined=nvKmsKapiF32MulInternal --undefined=nvKmsKapiF32DivInternal --undefined=nvKmsKapiF32AddInternal --undefined=nvKmsKapiF32ToUI32RMinMagInternal --undefined=nvKmsKapiUI32ToF32Internal
+diff --git a/src/nvidia-modeset/include/nvkms-types.h b/src/nvidia-modeset/include/nvkms-types.h
+index 07719580..d2d9d663 100644
+--- a/src/nvidia-modeset/include/nvkms-types.h
++++ b/src/nvidia-modeset/include/nvkms-types.h
+@@ -1200,6 +1200,14 @@ typedef struct _NVEvoDevRec {
+     nvkms_timer_handle_t *postFlipIMPTimer;
+     nvkms_timer_handle_t *consoleRestoreTimer;
+ 
++    /*
++     * C10: the GPU behind this device has been removed without warning
++     * (nvKmsGpuLost()).  The device is off nvEvoGlobal.devList, every wait
++     * on its hardware ends at once (nvExceedsTimeoutUSec()), and nothing
++     * tries to restore its console.
++     */
++    NvBool              gpuLost;
++
+     nvkms_timer_handle_t *lowerDispBandwidthTimer;
+ 
+     NvU32               simulationType;
+diff --git a/src/nvidia-modeset/include/nvkms-utils.h b/src/nvidia-modeset/include/nvkms-utils.h
+index e45a290c..399294a9 100644
+--- a/src/nvidia-modeset/include/nvkms-utils.h
++++ b/src/nvidia-modeset/include/nvkms-utils.h
+@@ -135,6 +135,18 @@ static inline NvBool nvExceedsTimeoutUSec(
+ {
+     const NvU64 currentTime = nvkms_get_usec();
+ 
++    /*
++     * C10: a lost GPU will never satisfy the caller's condition.  Report the
++     * timeout at once instead of sleeping through it; teardown of a lost
++     * device runs many of these waits back to back.
++     */
++    if ((pDevEvo != NULL) && pDevEvo->gpuLost) {
++        if (*pStartTime == 0) {
++            *pStartTime = currentTime;
++        }
++        return TRUE;
++    }
++
+     if (nvIsEmulationEvo(pDevEvo) && !nvIsDfpgaEvo(pDevEvo)) {
+         timeoutPeriod *= 100;
+     }
+diff --git a/src/nvidia-modeset/os-interface/include/nvkms.h b/src/nvidia-modeset/os-interface/include/nvkms.h
+index d350ef75..bb6becfa 100644
+--- a/src/nvidia-modeset/os-interface/include/nvkms.h
++++ b/src/nvidia-modeset/os-interface/include/nvkms.h
+@@ -105,6 +105,9 @@ NvBool nvKmsKapiGetFunctionsTableInternal
+ 
+ void nvKmsKapiSuspendResume(NvBool suspend);
+ void nvKmsKapiRemove(NvU32 gpuId);
++
++/* C10: called with nvkms_lock held when the GPU was removed without warning. */
++void nvKmsGpuLost(NvU32 gpuId);
+ void nvKmsKapiProbe(const nv_gpu_info_t *gpu_info);
+ 
+ NvBool nvKmsGetBacklight(NvU32 display_id, void *drv_priv, NvU32 *brightness);
+diff --git a/src/nvidia-modeset/src/nvkms.c b/src/nvidia-modeset/src/nvkms.c
+index b40637cc..fbed31da 100644
+--- a/src/nvidia-modeset/src/nvkms.c
++++ b/src/nvidia-modeset/src/nvkms.c
+@@ -995,7 +995,15 @@ static NvBool ReleaseModesetOwnership(struct NvKmsPerOpenDev *pOpenDev)
+     pDevEvo->modesetOwnerOrSubOwnerChanged = TRUE;
+     pDevEvo->handleConsoleHotplugs = TRUE;
+ 
+-    RestoreConsole(pDevEvo);
++    /*
++     * C10: there is no console to restore on a lost GPU.  RestoreConsole()
++     * would try a modeset on dead hardware and, when that fails, call
++     * nvRevokeDevice() while a FreeDeviceReference() for this same pOpenDev
++     * may be on the stack.
++     */
++    if (!pDevEvo->gpuLost) {
++        RestoreConsole(pDevEvo);
++    }
+     RevokePermissionsInternal(NVBIT(NV_KMS_PERMISSIONS_TYPE_FLIPPING) |
+                               NVBIT(NV_KMS_PERMISSIONS_TYPE_MODESET) |
+                               NVBIT(NV_KMS_PERMISSIONS_TYPE_SUB_OWNER),
+@@ -5167,6 +5175,97 @@ void nvRevokeDevice(NVDevEvoPtr pDevEvo)
+     }
+ }
+ 
++/*!
++ * C10: the GPU with this gpuId has been removed without warning (an eGPU
++ * whose link dropped).  Called from nvkms_remove() with nvkms_lock held,
++ * before nvidia.ko shuts the device down.
++ *
++ * NVKMS has no teardown for this case: nvkms_remove() says "all NVKMS clients
++ * must be closed before a device is removed".  On an eGPU they are not, and
++ * when such a client later closes, or calls an ioctl, NVKMS walks state whose
++ * RM objects and CPU mappings nvidia.ko has since destroyed (seen as a page
++ * fault in DisableVblankSemControl() on the vblank semaphore surface).
++ *
++ * So do the client side of that teardown now, while RM still exists and every
++ * mapping is still valid:
++ *
++ * - Mark the device lost and take it off the device list, so that a GPU
++ *   that comes back gets a new NVDevEvoRec instead of this one.
++ * - Stop the device's timers.
++ * - Free every user-space client's reference to the device, the way
++ *   nvRevokeDevice() does.  The client's device handle is then stale: its
++ *   later ioctls fail in GetPerOpenDev() and its close finds nothing to free.
++ *
++ * Kernel clients (nvidia-drm, through kapi) are left alone.  nvidia-drm has
++ * its own lost-GPU path and keeps its reference on purpose, so the device
++ * itself normally stays allocated, lost and unlisted.
++ */
++void nvKmsGpuLost(NvU32 gpuId)
++{
++    NVDevEvoPtr pDevEvo, pDevEvoTmp;
++
++    FOR_ALL_EVO_DEVS_SAFE(pDevEvo, pDevEvoTmp) {
++        struct NvKmsPerOpen *pOpen;
++        NvBool match = FALSE;
++        NvU32 nRevoked = 0;
++        NvU32 sd;
++
++        for (sd = 0; sd < pDevEvo->numSubDevices; sd++) {
++            if ((pDevEvo->pSubDevices[sd] != NULL) &&
++                (pDevEvo->pSubDevices[sd]->gpuId == gpuId)) {
++                match = TRUE;
++                break;
++            }
++        }
++
++        if (!match) {
++            continue;
++        }
++
++        pDevEvo->gpuLost = TRUE;
++
++        /*
++         * Off the list, and left as an empty list of its own so that the
++         * nvListDel() in nvFreeDevEvo() stays harmless if the last reference
++         * does go away.
++         */
++        nvListDel(&pDevEvo->devListEntry);
++        nvListInit(&pDevEvo->devListEntry);
++
++        nvkms_free_timer(pDevEvo->consoleRestoreTimer);
++        pDevEvo->consoleRestoreTimer = NULL;
++
++        nvkms_free_timer(pDevEvo->gpuCpuTimeDiffRefreshTimer);
++        pDevEvo->gpuCpuTimeDiffRefreshTimer = NULL;
++
++        /*
++         * As in nvRevokeDevice(): FreeDeviceReference() leaves pOpen on
++         * perOpenIoctlList, so the walk is safe.  If a call frees the last
++         * reference, pDevEvo is gone; from then on no pOpen can still hold a
++         * pOpenDev for it, so it is only compared, never dereferenced.
++         */
++        nvListForEachEntry(pOpen, &perOpenIoctlList, perOpenIoctlListEntry) {
++            struct NvKmsPerOpenDev *pOpenDev;
++
++            if (pOpen->clientType != NVKMS_CLIENT_USER_SPACE) {
++                continue;
++            }
++
++            pOpenDev = DevEvoToOpenDev(pOpen, pDevEvo);
++            if (pOpenDev == NULL) {
++                continue;
++            }
++
++            FreeDeviceReference(pOpen, pOpenDev);
++            nRevoked++;
++        }
++
++        nvEvoLog(EVO_LOG_WARN,
++                 "GPU 0x%x lost: device taken off the list, %u user client "
++                 "reference(s) revoked (C10)", gpuId, nRevoked);
++    }
++}
++
+ /*!
+  * Open callback.
+  *
+-- 
+2.56.1
+

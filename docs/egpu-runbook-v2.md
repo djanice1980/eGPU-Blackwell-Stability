@@ -3621,3 +3621,21 @@ Full notes and logs: [2026-11-30-nvkms-oops-use-after-free.md](2026-11-30-nvkms-
 - **Widget:** renamed to GPU Monitor and now shows the integrated AMD GPU's usage, VRAM, shared
   memory, temperature and package power (`widget/`, v1.6.0). `tools/widget-render-test.sh`
   renders its panel offscreen for a check without restarting plasmashell.
+
+## Dec 1 evening — C10 built: NVKMS clients revoked when the GPU is lost
+
+Patch and full write-up: `patches-620.73.04/10-C10-nvkms-revoke-clients-on-gpu-loss.patch` and the
+C10 section of [that set's README](../patches-620.73.04/README.md).
+
+- **What it is for:** the crash that still followed every removal with C9 in (page fault in
+  `DisableVblankSemControl()` when gamescope, KWin or the game let go of `/dev/nvidia-modeset`).
+- **How:** `nvkms_remove()` now calls a new `nvKmsGpuLost()` when the GPU is lost. It runs before
+  nvidia.ko tears RM down, so NVKMS's mappings are still valid, and frees every user client's
+  reference to the device there. Waits on the lost hardware end at once.
+- **State:** built against 7.3.7-1-cachyos, all eight patches apply to the pristine 620.73.04 tag
+  and give the tree I built. **Not installed, not tested.**
+- **Install:** `sudo nvidia-egpu-rebuild --force`, reboot, then
+  `zstdcat $(modinfo -n nvidia-modeset) | strings | grep -c "revoked (C10)"` must give 1.
+- **Test:** one deliberate drop, for example the game's `s124sess.sh` with the compositor left on
+  the card. Pass = the C10 line in the kernel log, no `Oops`, taint still 12288. Also worth
+  noting then: whether the card can present again after the link returns, without a reboot.

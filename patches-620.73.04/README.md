@@ -5,7 +5,7 @@ on Nov 7 as 620.70.06 (from 615.78.08), and 620.73.04 followed on Nov 30. Neithe
 set, so the `nvidia-egpu-rebuild` hook fell back to an UNPATCHED build (`FALLBACK_UNPATCHED=yes`)
 and the eGPU ran without these patches from Nov 7 until this set was installed.
 
-Six patches came over from 615: E1, C2, C3, C5, C7 and C8. C9 (added Nov 30) is new. NVIDIA's own 620 changes supersede C4 and C6, so
+Six patches came over from 615: E1, C2, C3, C5, C7 and C8. C9 (added Nov 30) and C10 (added Dec 1) are new. NVIDIA's own 620 changes supersede C4 and C6, so
 I dropped both. The file names are kept from 615 for traceability (`06-C5-crash-safety-615.71.09.patch`
 included). The numbering has gaps at 04 and 05, which is harmless because the hook applies
 `[0-9]*.patch` in sorted order.
@@ -23,6 +23,57 @@ included). The numbering has gaps at 04 and 05, which is harmless because the ho
 | 07-C7 surprise-removal guard | applies clean | |
 | 08-C8 lost-GPU page-table teardown | hand-ported | 620's `_gvaspaceInternalFree` uses the VA space's single `pVAS->pGpu` instead of looping over `gpuMask`; the flush and the flush + TLB invalidate are wrapped in the C8 `PDB_PROP_GPU_IS_LOST` check. |
 | 09-C9 nv-dev lifetime after removal | new | Added Nov 30 after an oops; see below. |
+| 10-C10 NVKMS clients revoked on GPU loss | new | Added Dec 1 for the crash that still followed a removal; **built, not yet tested in a real removal**; see below. |
+
+## C10: NVKMS clients are revoked when the GPU is lost (added Dec 1)
+
+**Status: built for 7.3.7-1-cachyos, not yet tested in a real removal.**
+
+With C9 in, a removal still ended in a kernel crash a few seconds later, four times out of four:
+a page fault in `DisableVblankSemControl()` in nvidia-modeset, in gamescope, gamescope-eis,
+kwin_wayland, and once in a game through the DISABLE ioctl.
+
+**Cause.** `nvkms_remove()` only forwards the removal to nvidia-drm. NVIDIA's comment there says
+the rest is not implemented and that "all NVKMS clients must be closed before a device is
+removed". On an eGPU they are not, and `nv_pci_remove_helper()` deliberately does not wait for
+them. nvidia.ko then stops the device and destroys RM state and every CPU mapping NVKMS got from
+it. A client that later closes `/dev/nvidia-modeset`, or calls an ioctl, sends NVKMS through that
+dead state. The vblank semaphore surface is the first mapping it touches.
+
+**Fix.** `nvidia_modeset_remove()` is the first step of `nv_pci_remove_helper()`, before RM is
+torn down. When the GPU is lost (the same `nvkms_is_gpu_lost()` test G10 uses), C10 does the
+client side of the teardown there, while every mapping is still valid:
+
+- **`nvKmsGpuLost(gpuId)`** (new, under `nvkms_lock`): marks the `NVDevEvoRec` lost, takes it off
+  the device list, stops its two timers, and frees each user-space client's reference with
+  `FreeDeviceReference()`, the way NVIDIA's own `nvRevokeDevice()` does. A revoked client's device
+  handle is stale: its ioctls fail in `GetPerOpenDev()`, and its close finds nothing to free.
+- **`nvExceedsTimeoutUSec()`**: all 17 NVKMS waits on hardware use this helper. For a lost device
+  it reports the timeout at once, so the teardown does not sleep through each wait in turn.
+- **`ReleaseModesetOwnership()`**: no `RestoreConsole()` on a lost device. It would try a modeset
+  on dead hardware and then call `nvRevokeDevice()` from inside `FreeDeviceReference()`.
+
+nvidia-drm's own NVKMS reference is left alone, as G10 intends, so the lost device stays
+allocated but unlisted. Taking it off the list also means a GPU that comes back gets a new
+`NVDevEvoRec`. Before C10 it was handed the dead one, which may be why the card could not present
+again after a drop until a reboot; I have not tested that.
+
+A normal removal (GPU not lost) is unchanged.
+
+**Not covered:**
+- An NVKMS timer or work item that touches the lost device after RM is gone. I found none in the
+  crashes so far.
+- The full `nvFreeDevEvo()` teardown on lost hardware. It runs only if no kernel client holds the
+  device, which is not the case with nvidia-drm loaded with `modeset=1`.
+
+**Install:** `sudo nvidia-egpu-rebuild --force`, then reboot.
+
+**Verify after the reboot:**
+`zstdcat $(modinfo -n nvidia-modeset) | strings | grep -c "revoked (C10)"` gives 1.
+
+**Test:** a real removal while a program holds the card through NVKMS (a compositor or a Vulkan
+window on it). Pass: the kernel log has `GPU 0x... lost: device taken off the list, N user client
+reference(s) revoked (C10)`, no `Oops`, and `cat /proc/sys/kernel/tainted` still gives 12288.
 
 ## NVIDIA's new PCIe error recovery, and C5's hook in it
 
@@ -78,7 +129,7 @@ been tested by a removal while a client holds buffers.
 
 ## Port check
 
-- **Applies:** all seven apply with `git apply`, in hook order, to a pristine `620.73.04` tag. The
+- **Applies:** all eight apply with `git apply`, in hook order, to a pristine `620.73.04` tag. The
   result is identical to the tree I built (re-checked with C9 on Nov 30).
 - **Build:** verified 2026-11-30 against `7.3.6-3-cachyos` (clang, `LLVM=1 CC=clang LD=ld.lld`).
   - All five modules report version 620.73.04 and vermagic 7.3.6-3-cachyos.
