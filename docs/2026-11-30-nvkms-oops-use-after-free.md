@@ -188,7 +188,27 @@ into the run, at 02:25:43.711.
   So the host saw the whole Type-C connection on that port detach and attach again, not only the
   USB4 link above it.
 
-That places the event at the connector level: the enclosure dropped off the port (its
-controller reset or lost power), a USB PD hard reset, or the cable or connector lost contact.
-A fault inside the PCIe tunnel, the GPU or its driver would not remove the Type-C partner.
+**Correction (same night):** I first read that as "the event starts at the connector". The USB
+timing says otherwise. The enclosure's USB 2.0 devices use their own wires in the cable, not the
+USB4 link, and they outlived the link by 2.3 s:
+
+| Time | Event |
+|---|---|
+| 02:25:43.711 | USB4 link lost (`Link Down`, hot unplug on `0:2`) |
+| 02:25:43.905 | tunneled USB3 hub (`8-1`) gone |
+| 02:25:46.009 | USB 2.0 hub (`7-1`, Fresco Logic) and its two Razer devices (`DMC Device`, `Razer Core X V2`) disconnect |
+| 02:25:49.294 | USB 2.0 hub back |
+| 02:25:50.4 | Thunderbolt device, USB3 hub and Type-C partner back |
+
+So the high-speed USB4 link fails first while the cable's USB 2.0 pair, and so the enclosure's
+own controller, stay up. The port is reset as a whole only 2.3 s later, and that reset is what
+re-creates the Type-C partner. The earlier drops show the same gap (about 2.7 s). This rules out
+the enclosure losing power and the cable losing contact altogether: both would take USB 2.0 down
+at once. It leaves a failure of the USB4 link itself: the lanes and retimers (cable, either
+port), or one of the two routers taking the link down.
+
+Laptop power is not involved: its own charger is connected (`AC0` online), the upower history
+has no charge-state change at any of the seven drops, and the PD contract on `port1` is only a
+standing offer from the enclosure.
+
 Why it happens in the SSAO case and no other is still unexplained.
