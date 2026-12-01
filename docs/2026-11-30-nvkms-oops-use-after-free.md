@@ -167,3 +167,28 @@ Tally: 7 drops in 9 SSAO runs on the NVIDIA card, none in any other case. The me
 still unknown. Not yet measured: whether the card's own PCIe link changes speed during the
 SSAO run (`pcie.link.gen.current`), and what the Thunderbolt driver sees just before the drop
 (`thunderbolt` dynamic debug).
+
+## Dec 1 02:25: instrumented drop: the USB-C connection itself is re-made
+
+Logs: [kernel with Thunderbolt debug](logs/2026-12-01-0225-egpu-link-drop-tb-debug.log),
+[100 ms power and link-speed log](logs/2026-12-01-0225-egpu-link-drop-power-linkspeed.csv).
+
+Same run again (released 0.5.30, SSAO, hidden KWin, 620.73.04 + C9, Gen3 cap applied at boot),
+with `module thunderbolt +p` and `pcie.link.gen.current` in the 100 ms log. It dropped 128 s
+into the run, at 02:25:43.711.
+
+- **The card's PCIe link never changed speed.** Gen3 x4 on every sample from the driver load to
+  the drop, P8 for the last 122 s, 27 W at the last sample. The link-speed-change idea is out.
+- **The Thunderbolt driver saw a plain unplug.** No debug line in the 25 s before. Then, within
+  2 ms: `pciehp: Link Down`, `acking hot unplug event on 0:2`, `0:2: switch unplugged`, and the
+  USB3 and PCIe tunnels deactivated. No error or retrain notification precedes it.
+- **The USB-C partner was re-created.** The enclosure is on `typec port1`, where it also charges
+  the laptop over USB PD (sink, 4.8 A). udev first saw `port1-partner` 214.3 s after boot and its
+  PD object at 215.3 s; the drop was at 209 s. `port0-partner` (another device) dates from 5.9 s.
+  So the host saw the whole Type-C connection on that port detach and attach again, not only the
+  USB4 link above it.
+
+That places the event at the connector level: the enclosure dropped off the port (its
+controller reset or lost power), a USB PD hard reset, or the cable or connector lost contact.
+A fault inside the PCIe tunnel, the GPU or its driver would not remove the Type-C partner.
+Why it happens in the SSAO case and no other is still unexplained.
