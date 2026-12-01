@@ -61,3 +61,30 @@ belong to a dead device. This is the same bounded leak G10 already accepts for t
 - **Link drop cause:** both drops on Nov 30 lost the USB4 link itself. The one that preceded
   the frozen shutdown and the EC drain was on the unpatched driver. Cable, enclosure power or
   host port are all unproven.
+
+## Nov 30 22:34: second drop, first on C9: a different oops (NVKMS client close)
+
+Log: [logs/2026-11-30-2234-egpu-link-drop-nvkms-close-oops.log](logs/2026-11-30-2234-egpu-link-drop-nvkms-close-oops.log).
+
+**C9 did its part.** The C7 `master_drop` line printed the correct GPU ID 0x00006300 (21:54: 0x3d8,
+freed memory), and no fault came from the DRM GEM path.
+
+**New fault, 4 s after the drop**, in gamescope's exit: closing its `/dev/nvidia-modeset` file
+(a direct NVKMS client, not DRM) ran `nvkms_close` -> `nvKmsClose` -> `FreeDeviceReference` ->
+`nvEvoDisableVblankSemControl` -> `DisableVblankSemControl`, a page fault on `mov edx,[rcx]` with
+`rcx = pEntry->pDataOneHead`. That is the kernel CPU mapping of the client's vblank-semaphore
+surface; its PTE was already 0.
+
+**Cause:** on an eGPU, `nv_pci_remove_helper` deliberately does not wait for clients ("fall off
+the bus along with clients active is a valid scenario") and runs `nv_stop_device` and
+`nv_shutdown_adapter`, which destroys RM state and its mappings. NVKMS's own removal hook does
+nothing for direct clients. NVIDIA's comment in `nvkms_remove()`:
+"Eventually, this function should also terminate all NVKMS clients and free the NVDevEvoRec. Until
+that is implemented, all NVKMS clients must be closed before a device is removed."
+So any direct NVKMS client still open at removal tears down through dead mappings. Not fixed yet.
+
+**Trigger:** all three Nov 30 drops (18:20, 21:54, 22:34) were the same test: the VF4FT recomp's
+SSAO case (`occlusion = ssao`, `scale = 2`) in headless gamescope at 120 Hz, about 15 s in, at
+game vblank 3253, 3360 and 3315. The two cases before it (no SSAO) never dropped. Each drop is
+the whole Thunderbolt device (retimers and router), with the enclosure's USB hub following ~2.7 s
+later, and the link returns by itself ~5 s later.
