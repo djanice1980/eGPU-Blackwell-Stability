@@ -1,15 +1,24 @@
-# Blackwell eGPU Status — read-only Plasma 6 widget
+# GPU Monitor — read-only Plasma 6 widget
 
-A KDE Plasma 6 panel widget showing live status and telemetry for an NVIDIA Blackwell
-eGPU attached over USB4/Thunderbolt: enclosure name and authorization state, driver
-state, GPU utilization, power draw, VRAM, temperature, and PCIe RX/TX throughput.
+A KDE Plasma 6 panel widget showing live status and telemetry for both GPUs of an eGPU
+setup:
+
+- **eGPU** (an NVIDIA Blackwell card over USB4/Thunderbolt): enclosure name and
+  authorization state, driver state, GPU utilization, power draw, VRAM, temperature, and
+  PCIe RX/TX throughput.
+- **Integrated GPU** (AMD, through the `amdgpu` driver): utilization, dedicated VRAM,
+  shared memory (GTT) and temperature.
+
+It was called "Blackwell eGPU Status" until v1.6.0. The applet's ID
+(`com.github.blackwellegpu.status`) and the backend's file name are unchanged, so an
+installed copy keeps its place in the panel across the update.
 
 ## Credit
 
 This is a stripped-down fork of the applet from
 [**DamianKA1993/blackwell-egpu-manager**](https://github.com/DamianKA1993/blackwell-egpu-manager)
 (MIT). All of the UI design, layout, and the original status/telemetry concept are
-DamianKA1993's work — this fork only removes things. If you want the full manager
+DamianKA1993's work — this fork removes things, and adds only the integrated GPU's telemetry. If you want the full manager
 (mode switching, authorize/connect buttons, eGPU-only mode), use the original project.
 
 ## What was changed, and why
@@ -36,6 +45,12 @@ This fork keeps the excellent status panel and deletes every side effect:
   one `nvidia-smi` query (which doubles as a liveness probe) and one `nvidia-smi dmon`
   sample for PCIe throughput. If the card soft-dies, the widget visibly drops from
   "Hybrid Offload" back to "Standby" — a free health indicator.
+- **Integrated GPU telemetry added (v1.6.0).** The backend reads `gpu_busy_percent`,
+  `mem_info_vram_*`, `mem_info_gtt_*` and the hwmon temperature from the `amdgpu` device in
+  sysfs: plain file reads, no tool and no root. It shows no power figure for the integrated
+  GPU, because on an APU the driver's power reading is the whole chip's package power, not
+  the GPU's. With another driver (Intel) those files do not exist and the widget shows the
+  name and status only.
 - **"Speed" (PCIe link) field removed** — `LnkSta` on a Thunderbolt-tunneled device is
   virtualized by the TB controller and does not reflect real bandwidth. Showing it
   invites wrong conclusions; measure with `nvbandwidth` instead.
@@ -49,6 +64,7 @@ This fork keeps the excellent status panel and deletes every side effect:
 - `nvidia-smi` in PATH (any driver arrangement — works fine with manually built
   open-gpu-kernel-modules)
 - Optional: `glxinfo` (mesa-utils) for a friendlier iGPU name
+- Integrated GPU telemetry needs the `amdgpu` driver (any recent kernel)
 
 ## Install
 

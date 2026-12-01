@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the read-only Blackwell eGPU Status widget for the current user.
+# Installs the read-only GPU Monitor widget (formerly Blackwell eGPU Status) for the current user.
 # Everything is user-level: no sudo, no sudoers entries, no udev rules.
 set -e
 
@@ -24,7 +24,7 @@ echo "=== Verifying backend output ==="
 echo ""
 echo "[+] Installed. Restart plasmashell to register the widget:"
 echo "      systemctl --user restart plasma-plasmashell.service"
-echo "    then add it to a panel via Edit Mode -> Add Widgets -> 'Blackwell eGPU Status',"
+echo "    then add it to a panel via Edit Mode -> Add Widgets -> 'GPU Monitor',"
 echo "    or from a terminal:"
 echo "      qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \\"
 echo "        'panels()[0].addWidget(\"com.github.blackwellegpu.status\")'"

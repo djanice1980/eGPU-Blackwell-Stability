@@ -46,6 +46,169 @@ PlasmoidItem {
     property int pcieRx: 0
     property int pcieTx: 0
 
+    // Integrated GPU telemetry (amdgpu sysfs); igpuTel is false when the driver publishes none
+    property bool igpuTel: false
+    property int igpuUtil: 0
+    property real igpuVramUsed: 0.0
+    property real igpuVramTotal: 0.0
+    property real igpuGttUsed: 0.0
+    property real igpuGttTotal: 0.0
+    property int igpuTemp: 0
+
+    // One telemetry block (usage bar, memory bar, a detail row, temperature), used for both
+    // GPUs. An inline component cannot see `root`, so everything arrives through properties.
+    component TelemetryColumn : ColumnLayout {
+        property int util: 0
+        property string usageSuffix: ""
+        property real memUsed: 0.0      // MiB
+        property real memTotal: 0.0     // MiB
+        property string detailLeft: ""
+        property string detailRight: ""
+        property real detailLeftOpacity: 0.8
+        property real detailRightOpacity: 0.8
+        property bool detailLeftHot: false
+        property bool detailRightHot: false
+        property int temp: 0
+
+        Layout.minimumWidth: 150
+        Layout.rightMargin: Kirigami.Units.gridUnit * 0.25
+        Layout.alignment: Qt.AlignRight | Qt.AlignTop
+        spacing: 2
+
+        Item {
+            implicitHeight: Kirigami.Units.gridUnit * 0.1
+        }
+
+        // Usage
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: usageLabel.implicitHeight
+
+            QQC2.Label {
+                id: usageLabel
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.t("Usage")
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                opacity: 0.8
+            }
+
+            QQC2.Label {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: util + "%" + usageSuffix
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                opacity: 0.8
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.bottomMargin: Kirigami.Units.smallSpacing * 2
+            implicitHeight: 4
+            radius: 2
+            color: Kirigami.Theme.disabledTextColor
+            opacity: 0.3
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: Math.min(parent.width, Math.max(0, parent.width * (util / 100.0)))
+                radius: 2
+                color: util >= 90 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
+            }
+        }
+
+        // VRAM
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: vramLabel.implicitHeight
+
+            QQC2.Label {
+                id: vramLabel
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.t("VRAM")
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                opacity: 0.8
+            }
+
+            QQC2.Label {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: (memUsed / 1024).toFixed(1) + " / " + (memTotal / 1024).toFixed(0) + " GB"
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                opacity: 0.8
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 4
+            radius: 2
+            color: Kirigami.Theme.disabledTextColor
+            opacity: 0.3
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: Math.min(parent.width, Math.max(0, memTotal > 0 ? parent.width * (memUsed / memTotal) : 0))
+                radius: 2
+                color: (memTotal > 0 && (memUsed / memTotal) >= 0.9) ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
+            }
+        }
+
+        // Detail row, directly under the memory bar (eGPU: PCIe RX / TX; iGPU: shared memory)
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: detailLeftLabel.implicitHeight
+            Layout.bottomMargin: Kirigami.Units.smallSpacing * 2
+
+            QQC2.Label {
+                id: detailLeftLabel
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: detailLeft
+                font.pixelSize: Kirigami.Units.gridUnit * 0.68
+                opacity: detailLeftOpacity
+                color: detailLeftHot ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+            }
+
+            QQC2.Label {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: detailRight
+                font.pixelSize: Kirigami.Units.gridUnit * 0.68
+                opacity: detailRightOpacity
+                color: detailRightHot ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+            }
+        }
+
+        // Temp
+        RowLayout {
+            Layout.fillWidth: true
+
+            QQC2.Label {
+                text: I18n.t("Temp")
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                opacity: 0.8
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            QQC2.Label {
+                text: temp + "°C"
+                font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                color: temp >= 80 ? Kirigami.Theme.negativeTextColor : (temp >= 70 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor)
+                opacity: temp >= 70 ? 1.0 : 0.8
+            }
+        }
+    }
+
     P5Support.DataSource {
         id: backend
         engine: "executable"
@@ -73,6 +236,14 @@ PlasmoidItem {
                     root.gpuTemp = parsed.temp || 0;
                     root.pcieRx = parsed.pcie_rx || 0;
                     root.pcieTx = parsed.pcie_tx || 0;
+
+                    root.igpuTel = (parsed.igpu_tel === 1);
+                    root.igpuUtil = parsed.igpu_util || 0;
+                    root.igpuVramUsed = parsed.igpu_vram_used || 0.0;
+                    root.igpuVramTotal = parsed.igpu_vram_total || 0.0;
+                    root.igpuGttUsed = parsed.igpu_gtt_used || 0.0;
+                    root.igpuGttTotal = parsed.igpu_gtt_total || 0.0;
+                    root.igpuTemp = parsed.igpu_temp || 0;
 
                     root.initialLoaded = true;
                 } catch(e) {
@@ -144,7 +315,7 @@ PlasmoidItem {
 
                 Kirigami.Heading {
                     level: 1
-                    text: root.tr("Blackwell eGPU Status")
+                    text: root.tr("GPU Monitor")
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     Layout.alignment: Qt.AlignVCenter
@@ -263,6 +434,17 @@ PlasmoidItem {
                             opacity: 0.6
                         }
                     }
+
+                    // Right side: integrated GPU telemetry
+                    TelemetryColumn {
+                        visible: root.igpuTel
+                        util: root.igpuUtil
+                        memUsed: root.igpuVramUsed
+                        memTotal: root.igpuVramTotal
+                        detailLeft: root.tr("Shared")
+                        detailRight: (root.igpuGttUsed / 1024).toFixed(1) + " / " + (root.igpuGttTotal / 1024).toFixed(0) + " GB"
+                        temp: root.igpuTemp
+                    }
                 }
 
                 // === SEKCJA eGPU ===
@@ -341,146 +523,20 @@ PlasmoidItem {
                         }
                     }
 
-                    // Prawa strona: Telemetria o stałej szerokości 105px
-                    ColumnLayout {
+                    // Right side: eGPU telemetry
+                    TelemetryColumn {
                         visible: root.currentMode >= 3
-                        Layout.minimumWidth: 150
-                        Layout.rightMargin: Kirigami.Units.gridUnit * 0.25
-                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
-                        spacing: 2
-
-                        Item {
-                            implicitHeight: Kirigami.Units.gridUnit * 0.1
-                        }
-
-                        // Sekcja Usage
-                        Item {
-                            Layout.fillWidth: true
-                            implicitHeight: usageLabel.implicitHeight
-
-                            QQC2.Label {
-                                id: usageLabel
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.tr("Usage")
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.7
-                                opacity: 0.8
-                            }
-
-                            QQC2.Label {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.gpuUtil + "% (" + Math.round(root.pwrCurr) + " W)"
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.7
-                                opacity: 0.8
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.bottomMargin: Kirigami.Units.smallSpacing * 2
-                            implicitHeight: 4
-                            radius: 2
-                            color: Kirigami.Theme.disabledTextColor
-                            opacity: 0.3
-
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: Math.min(parent.width, Math.max(0, parent.width * (root.gpuUtil / 100.0)))
-                                radius: 2
-                                color: root.gpuUtil >= 90 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
-                            }
-                        }
-
-                        // Sekcja VRAM
-                        Item {
-                            Layout.fillWidth: true
-                            implicitHeight: vramLabel.implicitHeight
-
-                            QQC2.Label {
-                                id: vramLabel
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.tr("VRAM")
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.7
-                                opacity: 0.8
-                            }
-
-                            QQC2.Label {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: (root.vramUsed / 1024).toFixed(1) + " / " + (root.vramTotal / 1024).toFixed(0) + " GB"
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.7
-                                opacity: 0.8
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: 4
-                            radius: 2
-                            color: Kirigami.Theme.disabledTextColor
-                            opacity: 0.3
-
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: Math.min(parent.width, Math.max(0, root.vramTotal > 0 ? parent.width * (root.vramUsed / root.vramTotal) : 0))
-                                radius: 2
-                                color: (root.vramTotal > 0 && (root.vramUsed / root.vramTotal) >= 0.9) ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
-                            }
-                        }
-
-                        // Sekcja PCIe RX / TX (Przylegająca bezpośrednio pod paskiem)
-                        Item {
-                            Layout.fillWidth: true
-                            implicitHeight: rxLabel.implicitHeight
-                            Layout.bottomMargin: Kirigami.Units.smallSpacing * 2
-
-                            QQC2.Label {
-                                id: rxLabel
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "↓ " + root.fmtRate(root.pcieTx)
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.68
-                                opacity: root.pcieTx > 0 ? 1.0 : 0.6
-                                color: root.pcieTx > 100 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                            }
-
-                            QQC2.Label {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "↑ " + root.fmtRate(root.pcieRx)
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.68
-                                opacity: root.pcieRx > 0 ? 1.0 : 0.6
-                                color: root.pcieRx > 100 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                            }
-                        }
-
-                        // Sekcja Temp
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            QQC2.Label {
-                                text: root.tr("Temp")
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.7
-                                opacity: 0.8
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                            }
-
-                            QQC2.Label {
-                                text: root.gpuTemp + "°C"
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.7
-                                color: root.gpuTemp >= 80 ? Kirigami.Theme.negativeTextColor : (root.gpuTemp >= 70 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor)
-                                opacity: root.gpuTemp >= 70 ? 1.0 : 0.8
-                            }
-                        }
+                        util: root.gpuUtil
+                        usageSuffix: " (" + Math.round(root.pwrCurr) + " W)"
+                        memUsed: root.vramUsed
+                        memTotal: root.vramTotal
+                        detailLeft: "↓ " + root.fmtRate(root.pcieTx)
+                        detailRight: "↑ " + root.fmtRate(root.pcieRx)
+                        detailLeftOpacity: root.pcieTx > 0 ? 1.0 : 0.6
+                        detailRightOpacity: root.pcieRx > 0 ? 1.0 : 0.6
+                        detailLeftHot: root.pcieTx > 100
+                        detailRightHot: root.pcieRx > 100
+                        temp: root.gpuTemp
                     }
                 }
 

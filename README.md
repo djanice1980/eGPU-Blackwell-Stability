@@ -92,7 +92,7 @@ sudo bash tools/gen3-cap/install.sh      # --remove to undo; reboot with the enc
 
 ## [`widget/`](widget/)
 
-**Blackwell eGPU Status** — a KDE Plasma 6 panel widget with live eGPU telemetry
+**GPU Monitor** (formerly Blackwell eGPU Status) — a KDE Plasma 6 panel widget with live eGPU and integrated-GPU telemetry
 (utilization, watts, VRAM, temperature, PCIe RX/TX) and enclosure/driver state.
 
 It is a deliberately read-only fork of the applet from

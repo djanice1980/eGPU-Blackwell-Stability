@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Status-only backend for the Blackwell eGPU status widget (stripped from
+# Status-only backend for the GPU Monitor widget (stripped from
 # DamianKA1993/blackwell-egpu-manager). Read-only by design: never loads or
 # unloads modules, never writes to PCI remove/rescan, never changes bolt policy.
+# Reports the eGPU through nvidia-smi and the integrated AMD GPU through amdgpu's sysfs.
 set -u
 
 CACHE_DIR="${XDG_RUNTIME_DIR:-/tmp}/blackwell-egpu-status"
@@ -39,6 +40,26 @@ num() {
     case "$v" in ''|*.*.*) echo 0 ;; *) echo "${v:-0}" ;; esac
 }
 
+# Integrated GPU telemetry, from amdgpu's sysfs files (no tool needed). Other drivers do not
+# publish these files, so the widget then shows the name and status only (igpu_tel 0).
+# Memory is reported in MiB like nvidia-smi's: "vram" is the dedicated carve-out, "gtt" the
+# system memory the GPU may also use. The hwmon power reading is left out on purpose: on an
+# APU it is the whole chip's package power, not the GPU's.
+IGPU_TEL=0; IGPU_UTIL=0; IGPU_VRAM_USED=0; IGPU_VRAM_TOTAL=0; IGPU_GTT_USED=0; IGPU_GTT_TOTAL=0; IGPU_TEMP=0
+mib() { local v; v=$(num "$(cat "$1" 2>/dev/null)"); echo $(( ${v%%.*} / 1048576 )); }
+for d in /sys/class/drm/card[0-9]/device /sys/class/drm/card[0-9][0-9]/device; do
+    [ -r "$d/gpu_busy_percent" ] && [ -r "$d/mem_info_vram_total" ] || continue
+    [ "$(cat "$d/vendor" 2>/dev/null)" = "0x1002" ] || continue
+    IGPU_TEL=1
+    IGPU_UTIL=$(num "$(cat "$d/gpu_busy_percent" 2>/dev/null)")
+    IGPU_VRAM_USED=$(mib "$d/mem_info_vram_used"); IGPU_VRAM_TOTAL=$(mib "$d/mem_info_vram_total")
+    IGPU_GTT_USED=$(mib "$d/mem_info_gtt_used");   IGPU_GTT_TOTAL=$(mib "$d/mem_info_gtt_total")
+    for t in "$d"/hwmon/hwmon*/temp1_input; do
+        [ -r "$t" ] && IGPU_TEMP=$(( $(num "$(cat "$t" 2>/dev/null)") / 1000 )) && break
+    done
+    break
+done
+
 if [ -n "$TB_DEVICE" ]; then
     if [ -f "$TB_DEVICE/device_name" ]; then
         EGPU_NAME=$(tr -d '"' < "$TB_DEVICE/device_name" | xargs || true)
@@ -69,6 +90,7 @@ if [ -n "$TB_DEVICE" ]; then
     fi
 fi
 
-printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s}\n' \
+printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s,"igpu_tel":%s,"igpu_util":%s,"igpu_vram_used":%s,"igpu_vram_total":%s,"igpu_gtt_used":%s,"igpu_gtt_total":%s,"igpu_temp":%s}\n' \
     "$MODE" "$IGPU_NAME" "$IGPU_NAME2" "$EGPU_NAME" "$EGPU_MODEL" \
-    "$GPU_UTIL" "$PWR_CURR" "$VRAM_USED" "$VRAM_TOTAL" "$GPU_TEMP" "$PCIE_RX" "$PCIE_TX"
+    "$GPU_UTIL" "$PWR_CURR" "$VRAM_USED" "$VRAM_TOTAL" "$GPU_TEMP" "$PCIE_RX" "$PCIE_TX" \
+    "$IGPU_TEL" "$IGPU_UTIL" "$IGPU_VRAM_USED" "$IGPU_VRAM_TOTAL" "$IGPU_GTT_USED" "$IGPU_GTT_TOTAL" "$IGPU_TEMP"
