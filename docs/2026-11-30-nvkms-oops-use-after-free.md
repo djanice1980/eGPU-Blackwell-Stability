@@ -139,3 +139,31 @@ Nov 24 to 27 predate the harness. So SSAO under headless gamescope may never hav
 first drop on Nov 30 18:19. Not yet tested: the SSAO case on the NVIDIA card outside gamescope.
 
 My power log did not capture this drop: I started it after the card had already gone.
+
+## Dec 1 02:12: the drop also happens outside gamescope, with the card nearly idle
+
+Log: [logs/2026-12-01-0212-egpu-link-drop-kwin-card-idle.log](logs/2026-12-01-0212-egpu-link-drop-kwin-card-idle.log).
+
+Same build (released 0.5.30), same SSAO case, 620.73.04 with C9, but under a hidden KWin at
+120 Hz instead of gamescope. It dropped in the first run, 32.6 s in, after game vblank 4300.
+That KWin was also on the NVIDIA card (21 MiB), so a compositor on the card is in every drop.
+
+A 100 ms `nvidia-smi` log covers this drop. In the last 5 s the card drew 24 to 29 W on average
+(22 to 35 W instant), stayed in P8 at 667 to 900 MHz, and was 6 to 15% utilized. The peak of the
+whole run was 42 W at the game's start. **A power transient is ruled out for this drop.**
+
+Also checked, and ruled out:
+
+- **Thunderbolt runtime suspend:** both USB4 host routers (`c6:00.5`, `c6:00.6`) show
+  `runtime_suspended_time` 0 for the boot.
+- **Kernel messages before the drop:** none. The first line is `pciehp: Slot(0-1): Link Down`
+  on `00:01.2`, and the retimer and device disconnects follow in the same millisecond.
+- **The Gen3 cap being absent:** in the boots of 23:08, 01:59 and 02:10 the cap script ran
+  (`62:00.0` and `63:00.0` to Target Gen3 + HASD, retrained to Gen3 x4, then the driver
+  loaded). The card dropped anyway in all three. After each drop the modules are busy, so the
+  card re-attaches uncapped and idles at Gen1.
+
+Tally: 7 drops in 9 SSAO runs on the NVIDIA card, none in any other case. The mechanism is
+still unknown. Not yet measured: whether the card's own PCIe link changes speed during the
+SSAO run (`pcie.link.gen.current`), and what the Thunderbolt driver sees just before the drop
+(`thunderbolt` dynamic debug).
