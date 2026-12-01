@@ -293,7 +293,7 @@ PlasmoidItem {
     }
 
     onExpandedChanged: {
-        if (expanded) {
+        if (root.expanded) {
             backend.refresh();
         }
     }
