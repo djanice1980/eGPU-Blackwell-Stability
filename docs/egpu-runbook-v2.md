@@ -3659,3 +3659,24 @@ David ran `sudo nvidia-egpu-rebuild --force` and rebooted; the C10 check gave 0.
   string in the built module); a second run sees no change; a set with a patch that does not apply
   restores the tree and exits 1.
 - **To install C10:** `sudo bash pacman-hook/install-hook.sh`, `sudo nvidia-egpu-rebuild`, reboot.
+
+## Dec 2 01:32 — C10's first real removal froze the desktop; C10 withdrawn
+
+Log: [logs/2026-12-02-0132-c10-first-test-desktop-froze.log](logs/2026-12-02-0132-c10-first-test-desktop-froze.log).
+Details: the C10 section of [the patch set's README](../patches-620.73.04/README.md).
+
+- **Test:** C10 installed (check gave 1), `s124sess.sh` with the hidden KWin on the card. The link
+  dropped at 01:32:40, 17 minutes into the run.
+- **What C10 did:** revoked 3 user clients in 3 ms and logged its line. No `Oops`. The removal
+  finished and the link came back at 01:32:47.
+- **What went wrong:** the desktop froze within about 20 s and David had to power the machine
+  off. One of the three clients was the desktop's own KWin, which keeps a small context on the
+  eGPU. Before C10 it rode out every drop. Mechanism not captured: the journal's tail was lost.
+- **Decision:** C10 is out of the patch set (`patches-620.73.04/withdrawn/`). The set is the seven
+  patches of v1.6.0 again. Known state after a drop is back to: desktop survives, kernel crashes
+  when the program that held the card exits, reboot needed.
+- **To get C10 out of an installed driver:** `sudo nvidia-egpu-rebuild`, reboot, check gives 0.
+- **If C10 is taken up again:** it must leave the desktop's KWin alone. Either make the later
+  close of a client safe instead of tearing it down at removal, or find out first what the
+  desktop's KWin did after the revoke (needs a second way into the machine: ssh from another
+  device, then `cat /proc/<pid>/stack` and `sysrq-w` before powering off).

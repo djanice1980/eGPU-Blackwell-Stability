@@ -5,7 +5,7 @@ on Nov 7 as 620.70.06 (from 615.78.08), and 620.73.04 followed on Nov 30. Neithe
 set, so the `nvidia-egpu-rebuild` hook fell back to an UNPATCHED build (`FALLBACK_UNPATCHED=yes`)
 and the eGPU ran without these patches from Nov 7 until this set was installed.
 
-Six patches came over from 615: E1, C2, C3, C5, C7 and C8. C9 (added Nov 30) and C10 (added Dec 1) are new. NVIDIA's own 620 changes supersede C4 and C6, so
+Six patches came over from 615: E1, C2, C3, C5, C7 and C8. C9 (added Nov 30) is new. C10 (Dec 1) was withdrawn after its first test and is not part of the set. NVIDIA's own 620 changes supersede C4 and C6, so
 I dropped both. The file names are kept from 615 for traceability (`06-C5-crash-safety-615.71.09.patch`
 included). The numbering has gaps at 04 and 05, which is harmless because the hook applies
 `[0-9]*.patch` in sorted order.
@@ -23,11 +23,32 @@ included). The numbering has gaps at 04 and 05, which is harmless because the ho
 | 07-C7 surprise-removal guard | applies clean | |
 | 08-C8 lost-GPU page-table teardown | hand-ported | 620's `_gvaspaceInternalFree` uses the VA space's single `pVAS->pGpu` instead of looping over `gpuMask`; the flush and the flush + TLB invalidate are wrapped in the C8 `PDB_PROP_GPU_IS_LOST` check. |
 | 09-C9 nv-dev lifetime after removal | new | Added Nov 30 after an oops; see below. |
-| 10-C10 NVKMS clients revoked on GPU loss | new | Added Dec 1 for the crash that still followed a removal; **built, not yet tested in a real removal**; see below. |
+| 10-C10 NVKMS clients revoked on GPU loss | **withdrawn** | Its first real removal (Dec 2) froze the desktop. The file is in `withdrawn/`, where the hook does not pick it up; see below. |
 
-## C10: NVKMS clients are revoked when the GPU is lost (added Dec 1)
+## C10: NVKMS clients are revoked when the GPU is lost (Dec 1; WITHDRAWN Dec 2)
 
-**Status: built for 7.3.7-1-cachyos, not yet tested in a real removal.**
+**Status: withdrawn. Do not install it.** In its first real removal (Dec 2 01:32) the desktop
+froze about 20 s after the drop and the machine had to be powered off. The patch file is kept
+in `withdrawn/` for reference. What happened:
+
+- C10 itself ran and returned in 3 ms: `GPU 0x6300 lost: device taken off the list, 3 user
+  client reference(s) revoked (C10)`. There was no `Oops`.
+- The three clients were the hidden test KWin, the game, **and the desktop's own KWin**. The
+  desktop's KWin keeps a small context on the eGPU (13 MiB) although it composites on the
+  Radeon. Before C10 it rode out every drop, 16 of them, with its NVKMS state left in place.
+- The hidden KWin logged `Primary GPU ... was removed` and moved to the Radeon 11 s later.
+  The desktop's KWin logged nothing more. The journal's last lines were lost in the power-off,
+  so I do not know whether it blocked, spun, or the kernel hung.
+- Each revoke also tripped `WARN_ON` at `nv.c:5589` in `nvidia_dev_put()`:
+  `rm_set_external_kernel_client_count()` returned `NV_ERR_INVALID_DEVICE` (0x26), which the
+  G7 guard does not tolerate (only `NV_ERR_GPU_IS_LOST`). Noise, not the freeze.
+- On the card's return NVKMS logged `Failed to query attached GPUs` and nvidia-drm came up
+  without it. That is new with C10 (before, it was handed the stale device) and unexplained.
+
+Log: [../docs/logs/2026-12-02-0132-c10-first-test-desktop-froze.log](../docs/logs/2026-12-02-0132-c10-first-test-desktop-froze.log).
+
+So tearing clients down at removal time is not safe as written: a client that would have
+lived on is disturbed. The design below is kept as a record, not as a recommendation.
 
 With C9 in, a removal still ended in a kernel crash a few seconds later, four times out of four:
 a page fault in `DisableVblankSemControl()` in nvidia-modeset, in gamescope, gamescope-eis,
@@ -66,10 +87,9 @@ A normal removal (GPU not lost) is unchanged.
 - The full `nvFreeDevEvo()` teardown on lost hardware. It runs only if no kernel client holds the
   device, which is not the case with nvidia-drm loaded with `modeset=1`.
 
-**Install:** `sudo nvidia-egpu-rebuild`, then reboot. The hook sees that the patch set is not the
-one the tree was built from and ports the tree again (hook of Dec 2 or later; an older hook
-rebuilds the old tree, with or without `--force`, so reinstall it first with
-`sudo bash pacman-hook/install-hook.sh`).
+**To remove it where it was installed:** with the patch out of the set (it is, in `withdrawn/`),
+`sudo nvidia-egpu-rebuild` ports the tree again from the seven remaining patches; then reboot.
+`zstdcat $(modinfo -n nvidia-modeset) | strings | grep -c "revoked (C10)"` must give 0.
 
 **Verify after the reboot:**
 `zstdcat $(modinfo -n nvidia-modeset) | strings | grep -c "revoked (C10)"` gives 1.
@@ -132,7 +152,7 @@ been tested by a removal while a client holds buffers.
 
 ## Port check
 
-- **Applies:** all eight apply with `git apply`, in hook order, to a pristine `620.73.04` tag. The
+- **Applies:** all seven apply with `git apply`, in hook order, to a pristine `620.73.04` tag. The
   result is identical to the tree I built (re-checked with C9 on Nov 30).
 - **Build:** verified 2026-11-30 against `7.3.6-3-cachyos` (clang, `LLVM=1 CC=clang LD=ld.lld`).
   - All five modules report version 620.73.04 and vermagic 7.3.6-3-cachyos.

@@ -10,7 +10,7 @@ driver patches, a read-only Plasma 6 status widget, and the field notes behind t
 | Host | ASUS ROG Flow Z13 GZ302EA (AMD Strix Halo / Ryzen AI Max, integrated AMD USB4) |
 | Enclosure | Razer Core X V2 (Intel JHL9480 "Barlow Ridge" TB5, `8086:5786`) |
 | GPU | RTX 5070 Ti (GB203, `10de:2c05`) |
-| OS / driver | CachyOS (Clang-built kernel), open-gpu-kernel-modules **620.73.04** + 8 patches (`patches-620.73.04/`; earlier sets in `patches-615.78.08/`, `patches-615.71.09/` and `patches/` for 610.57.04) |
+| OS / driver | CachyOS (Clang-built kernel), open-gpu-kernel-modules **620.73.04** + 7 patches (`patches-620.73.04/`; earlier sets in `patches-615.78.08/`, `patches-615.71.09/` and `patches/` for 610.57.04) |
 
 **State of play:** eGPU auto-detected as external, clean attach, CUDA and Vulkan
 compute/render-offload stable for hours at full power (~260 W sustained over the
@@ -25,9 +25,9 @@ host-platform-specific, not universal; see the runbook.
 card by themselves) goes with the enclosure dropping off the USB4 link within seconds to
 minutes, with the card nearly idle (27 W). The link returns by itself about 6 s later. With
 the compositor forced onto the integrated GPU and the application still rendering on the eGPU,
-240 runs were clean. The mechanism is not known. After a drop the kernel crashed when a
-program that held the card exited (an NVKMS client closing its file); patch C10 (Dec 1) is
-meant to stop that and is not yet tested in a real removal.
+240 runs were clean. The mechanism is not known. After a drop the kernel still crashes when a
+program that held the card exits (an NVKMS client closing its file), so a reboot is needed. My
+first patch for that (C10) froze the desktop in its first test and is withdrawn.
 Summary and how to keep a compositor off the card:
 [docs/2026-12-01-egpu-drop-synopsis.md](docs/2026-12-01-egpu-drop-synopsis.md); my own logs and
 what is ruled out: [docs/2026-11-30-nvkms-oops-use-after-free.md](docs/2026-11-30-nvkms-oops-use-after-free.md).

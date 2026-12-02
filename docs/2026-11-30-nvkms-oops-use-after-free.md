@@ -246,3 +246,9 @@ The crash described under "Nov 30 22:34" has a patch now:
 inside `nvkms_remove()`, before nvidia.ko destroys the mappings they would otherwise walk at
 close. Built, not yet tested in a real removal.
 
+## Dec 2: C10 withdrawn
+
+C10's first real removal froze the desktop (it also revoked the desktop's own KWin, which had
+survived every earlier drop). It is out of the patch set. The crash after a removal described
+above is unfixed again. See the Dec 2 runbook entry.
+
