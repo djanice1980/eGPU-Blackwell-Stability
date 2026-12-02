@@ -78,8 +78,8 @@ pristine tag so the next boot still has a working driver, with an unmissable war
 patches are missing from the tree, auto-detects Clang-built kernels, verifies vermagic, and is
 a no-op when the modules are already current. Test the plan without changing anything:
 `sudo nvidia-egpu-rebuild --check` (add `--utils 615.71.09` to preview a port); after
-adding a patch to the current set, `sudo nvidia-egpu-rebuild --force` rebuilds and installs
-the same version.
+adding or changing a patch in the current set, `sudo nvidia-egpu-rebuild` notices (it records
+the set's SHA-256 in the tree), ports the tree again and installs the same version.
 **Verified in production** on the `linux-cachyos` 7.2.2 → 7.2.3 update (built in 39 s inside
 the transaction, next boot loaded the patched module), and the automatic port was exercised
 end-to-end for 610.57.04 → 615.71.09 with `--no-install`: six patches applied, built clean.
