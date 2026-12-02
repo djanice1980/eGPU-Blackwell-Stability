@@ -3634,8 +3634,28 @@ C10 section of [that set's README](../patches-620.73.04/README.md).
   reference to the device there. Waits on the lost hardware end at once.
 - **State:** built against 7.3.7-1-cachyos, all eight patches apply to the pristine 620.73.04 tag
   and give the tree I built. **Not installed, not tested.**
-- **Install:** `sudo nvidia-egpu-rebuild --force`, reboot, then
+- **Install:** `sudo bash pacman-hook/install-hook.sh` (new hook, see the next entry), then
+  `sudo nvidia-egpu-rebuild`, reboot, then
   `zstdcat $(modinfo -n nvidia-modeset) | strings | grep -c "revoked (C10)"` must give 1.
 - **Test:** one deliberate drop, for example the game's `s124sess.sh` with the compositor left on
   the card. Pass = the C10 line in the kernel log, no `Oops`, taint still 12288. Also worth
   noting then: whether the card can present again after the link returns, without a reboot.
+
+## Dec 2 — the hook did not install C10: it never re-applied a changed patch set
+
+David ran `sudo nvidia-egpu-rebuild --force` and rebooted; the C10 check gave 0.
+
+- **Cause:** the hook ported the tree only when the driver version changed, or when the tree had
+  no eGPU patches at all. A patch added to the set at the same version was not noticed. `--force`
+  only forced the build, so it rebuilt and installed the old seven-patch tree. C9 had gone in on
+  Nov 30 only because I had committed it straight onto the hook's branch. My install line for C10
+  was wrong, and so was my note that the next kernel update would pick it up.
+- **Fix (`pacman-hook/nvidia-egpu-rebuild`):** when the hook applies a set it records the set's
+  SHA-256 in the tree's git config (`egpu-rebuild.patchset`). Every run compares it with the set
+  on disk and ports again when they differ. The branch's old head is kept as
+  `egpu-<ver>-auto.prev`. If the changed set does not apply, the tree goes back to it and nothing
+  is installed. The final line now names the set: `... -- patch set <first 12 hex digits>`.
+- **Tested on a scratch clone of the tree, build only:** an old tree is re-ported (8 patches, C10
+  string in the built module); a second run sees no change; a set with a patch that does not apply
+  restores the tree and exits 1.
+- **To install C10:** `sudo bash pacman-hook/install-hook.sh`, `sudo nvidia-egpu-rebuild`, reboot.

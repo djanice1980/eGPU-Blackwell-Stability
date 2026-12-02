@@ -66,7 +66,10 @@ A normal removal (GPU not lost) is unchanged.
 - The full `nvFreeDevEvo()` teardown on lost hardware. It runs only if no kernel client holds the
   device, which is not the case with nvidia-drm loaded with `modeset=1`.
 
-**Install:** `sudo nvidia-egpu-rebuild --force`, then reboot.
+**Install:** `sudo nvidia-egpu-rebuild`, then reboot. The hook sees that the patch set is not the
+one the tree was built from and ports the tree again (hook of Dec 2 or later; an older hook
+rebuilds the old tree, with or without `--force`, so reinstall it first with
+`sudo bash pacman-hook/install-hook.sh`).
 
 **Verify after the reboot:**
 `zstdcat $(modinfo -n nvidia-modeset) | strings | grep -c "revoked (C10)"` gives 1.

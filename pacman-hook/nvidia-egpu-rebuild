@@ -21,12 +21,19 @@
 #   3. git checkout -B egpu-<ver>-auto <ver>; apply the patches in order; commit
 #   4. build + install as usual (kernel-only updates never reach step 1)
 #
+# The same flow runs when the version is unchanged but the patch set is not the one the tree
+# was built from (a patch added, dropped or edited): step 3 records the set's SHA-256 in the
+# tree's git config (egpu-rebuild.patchset) and every run compares it. The branch's previous
+# head is kept as egpu-<ver>-auto.prev, and if the changed set does not apply the tree goes
+# back to it and nothing is installed.
+#
 # Flags (for testing / manual use):
 #   --check            print the plan and exit before changing anything
 #   --utils <ver>      pretend nvidia-utils is <ver> (test the port path without installing it)
 #   --no-install       build but skip modules_install/depmod (result stays in $TREE/kernel-open)
 #   --force            rebuild even if this version is already installed for this kernel
-#                      (use after changing the tree, e.g. adding a patch)
+#                      (use after changing the tree by hand; a changed patch set is noticed
+#                      without it)
 # Log: /var/log/nvidia-egpu-rebuild.log (root) or $XDG_RUNTIME_DIR/nvidia-egpu-rebuild-<uid>.log
 set -euo pipefail
 export PATH=/usr/bin:/usr/sbin:/bin:/sbin
@@ -69,6 +76,10 @@ fail() { echo "[egpu-rebuild] FAILED: $*" >&2
 as_user() { if [ "$EUID" -eq 0 ]; then runuser -u "$BUILD_USER" -- "$@"; else "$@"; fi; }
 tree_version() { grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+' "$TREE/version.mk" 2>/dev/null || echo unknown; }
 patches_present() { grep -q os_pci_is_thunderbolt_attached "$TREE/kernel-open/nvidia/os-pci.c" 2>/dev/null; }
+# Fingerprint of a patch set: the hash of its numbered patches in apply order.
+pset_fingerprint() { cat "$1"/[0-9]*.patch 2>/dev/null | sha256sum | awk '{print $1}'; }
+# What the tree was last ported from: "<version> <fingerprint>", or nothing.
+tree_fingerprint() { as_user git -C "$TREE" config --local --get egpu-rebuild.patchset 2>/dev/null || true; }
 
 PKGVER=$(pacman -Q "$KERNEL_PKG" 2>/dev/null | awk '{print $2}') || fail "$KERNEL_PKG not installed"
 KVER="${PKGVER}-${KERNEL_SUFFIX}"
@@ -91,13 +102,24 @@ find_patch_set() {   # prints the directory, or nothing
 # Same version but no eGPU patches in the tree: an earlier run fell back to the pristine tag
 # because no set existed then. If a set exists now, take the port path again and rebuild even
 # though this version is already installed (the installed modules are the unpatched ones).
-REPORT=0
-if [ "$TREEV" = "$UTILS" ] && ! patches_present && [ -n "$(find_patch_set "$UTILS")" ]; then
-    REPORT=1; FORCE=1
+#
+# Same version with the patches, but from a different patch set than the one on disk now
+# (a patch was added, dropped or edited): port again from the current set. A tree ported
+# before this check existed has no recorded fingerprint and is ported again once.
+REPORT=0; SETCHANGED=0
+CURSET=$(find_patch_set "$UTILS")
+if [ "$TREEV" = "$UTILS" ] && [ -n "$CURSET" ]; then
+    if ! patches_present; then
+        REPORT=1; FORCE=1
+    elif [ "$(tree_fingerprint)" != "$UTILS $(pset_fingerprint "$CURSET")" ]; then
+        REPORT=1; SETCHANGED=1; FORCE=1
+    fi
 fi
 
 if [ "$TREEV" != "$UTILS" ] || [ "$REPORT" = 1 ]; then
-    if [ "$REPORT" = 1 ]; then
+    if [ "$SETCHANGED" = 1 ]; then
+        say "the patch set for $UTILS is not the one the tree was built from -- re-porting $UTILS"
+    elif [ "$REPORT" = 1 ]; then
         say "tree is $UTILS WITHOUT the eGPU patches and a patch set now exists -- re-porting $UTILS"
     else
         say "nvidia-utils is $UTILS, tree is $TREEV -- porting the tree to $UTILS"
@@ -127,6 +149,10 @@ if [ "$TREEV" != "$UTILS" ] || [ "$REPORT" = 1 ]; then
     as_user git -C "$TREE" fetch -q --tags origin 2>>"$LOG" || warn "git fetch failed (offline?) -- trying with local tags"
     as_user git -C "$TREE" rev-parse -q --verify "refs/tags/$UTILS^{commit}" >/dev/null \
         || fail "NVIDIA has not published tag $UTILS in open-gpu-kernel-modules yet. Downgrade nvidia-utils (pacman -U /var/cache/pacman/pkg/nvidia-utils-$TREEV-*) until they do."
+    if [ "$REPORT" = 1 ]; then
+        as_user git -C "$TREE" branch -q -f "egpu-$UTILS-auto.prev" HEAD 2>>"$LOG" \
+            && say "previous tree kept as branch egpu-$UTILS-auto.prev"
+    fi
     say "checking out $UTILS on branch egpu-$UTILS-auto"
     as_user git -C "$TREE" checkout -q -B "egpu-$UTILS-auto" "refs/tags/$UTILS" 2>>"$LOG" || fail "git checkout $UTILS failed -- see $LOG"
 
@@ -138,6 +164,11 @@ if [ "$TREEV" != "$UTILS" ] || [ "$REPORT" = 1 ]; then
             else
                 warn "patch $(basename "$p") does not apply to $UTILS (see $LOG)"
                 as_user git -C "$TREE" checkout -q -- . ; as_user git -C "$TREE" clean -qfd
+                if [ "$SETCHANGED" = 1 ]; then
+                    # The tree was fine before this run: put it back and install nothing.
+                    as_user git -C "$TREE" checkout -q -B "egpu-$UTILS-auto" "egpu-$UTILS-auto.prev" 2>>"$LOG" || true
+                    fail "the changed patch set $PSET does not apply; tree restored, installed modules untouched"
+                fi
                 if [ "$FALLBACK_UNPATCHED" = "yes" ]; then
                     warn "building PRISTINE $UTILS instead (eGPU patches ABSENT). The set in $PSET needs re-basing."
                     applied=0; break
@@ -150,8 +181,13 @@ if [ "$TREEV" != "$UTILS" ] || [ "$REPORT" = 1 ]; then
             as_user git -C "$TREE" add -A
             as_user git -C "$TREE" -c user.name=nvidia-egpu-rebuild -c user.email=egpu-rebuild@localhost \
                 commit -q -m "eGPU patches from $PSET applied to $UTILS by nvidia-egpu-rebuild" 2>>"$LOG" || true
+            as_user git -C "$TREE" config --local egpu-rebuild.patchset "$UTILS $(pset_fingerprint "$PSET")"
             say "applied $applied patches and committed on egpu-$UTILS-auto"
+        else
+            as_user git -C "$TREE" config --local --unset egpu-rebuild.patchset 2>/dev/null || true
         fi
+    else
+        as_user git -C "$TREE" config --local --unset egpu-rebuild.patchset 2>/dev/null || true
     fi
     TREEV=$(tree_version)
     [ "$TREEV" = "$UTILS" ] || fail "tree reports $TREEV after checkout of $UTILS -- inconsistent tree"
@@ -193,4 +229,5 @@ depmod "$KVER"
 VM=$(modinfo -k "$KVER" -F vermagic nvidia 2>/dev/null | awk '{print $1}')
 [ "$VM" = "$KVER" ] || fail "vermagic ($VM) does not match $KVER"
 
-say "OK: nvidia $TREEV installed for $KVER (loads on next boot into that kernel)$(patches_present || echo ' -- UNPATCHED')"
+FP=$(tree_fingerprint); FP=${FP#* }
+say "OK: nvidia $TREEV installed for $KVER (loads on next boot into that kernel)$(patches_present && echo " -- patch set ${FP:0:12}" || echo ' -- UNPATCHED')"
