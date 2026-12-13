@@ -12,7 +12,8 @@ content.
   the result is identical to the tree I built. Built against 7.3.8-1-cachyos with
   `LLVM=1 CC=clang LD=ld.lld`: all five modules report 620.85.02, and each patch's marker string
   is in `nvidia.ko` or `nvidia-drm.ko`.
-- **Runtime:** not yet booted when this was written.
+- **Runtime:** booted on Dec 13 12:27. `external GPU detected` logged, the Gen3 cap applied, the
+  driver bound, both DRM nodes present, kernel taint 12288. No link drop on it yet.
 
 ## Why this set matters: Dec 7 to Dec 13 without it
 
