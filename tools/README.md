@@ -87,3 +87,25 @@ Renders the GPU Monitor widget's panel offscreen to a PNG with live values from 
 change to `widget/` without restarting plasmashell or opening a window. It loads `main.qml` in a plain
 Qt Quick harness under the offscreen platform and prints the values the panel received.
 Usage: `tools/widget-render-test.sh [out.png]`. Needs `qml6` (qt6-declarative) and python3.
+
+## desktop-kwin-off-egpu/ (Dec 13)
+Keeps the desktop's KWin off the eGPU. KWin opens every card that has display connectors and keeps
+a context on each; since KWin 6.8 it also copies the frames of a program that renders on the eGPU
+itself (linux-dmabuf v6), so with a game on the eGPU the desktop compositor works on the card every
+frame. `install.sh` (run as the user; asks for sudo once) adds a udev rule for a stable, colon-free
+name, `/dev/dri/radeon-card`, and a login script that sets `KWIN_DRM_DEVICES` to it. Programs still
+render on the eGPU; their own driver does the copy. A monitor plugged into the eGPU's own ports
+will not light up while this is on.
+
+The login script protects itself: it does nothing if the link is missing, and after one login that
+never reaches the desktop it turns itself off (`~/.local/state/kwin-radeon-only/failed`). Off switch:
+`touch ~/.config/kwin-radeon-only.off`. Remove everything: `install.sh --remove`.
+**Status: logic tested in a sandbox; not yet run on a real login when this was written.**
+
+## panic-capture/ (Dec 13)
+`sudo bash enable.sh` turns on the kernel's EFI pstore backend (`efi_pstore.pstore_disable=0` in
+`/etc/default/limine`, then `limine-update`) and enables `systemd-pstore.service`, so a kernel panic
+leaves its last messages in `/var/lib/systemd/pstore/` at the next boot. Without it a panic on this
+machine leaves nothing: the Dec 13 15:26 panic's trace was lost. Limine layout only (CachyOS).
+`--remove` undoes it. The config edit was tested against a copy (add, repeat, remove restores the
+file byte for byte); the root steps were not run by me.

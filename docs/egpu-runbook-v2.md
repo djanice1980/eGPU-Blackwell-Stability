@@ -3733,3 +3733,12 @@ Log: [logs/2026-12-13-1526-drop-on-desktop-kernel-panic.log](logs/2026-12-13-152
 - **Not known:** which code faulted, and why the link dropped in desktop use.
 - **To capture the next one:** nothing persists a panic on this machine today (`pstore` has no
   backend: `CONFIG_EFI_VARS_PSTORE_DEFAULT_DISABLE=y`, `systemd-pstore` disabled).
+- **Why the desktop's KWin is on the card at all (checked Dec 13):** KWin composites on the Radeon
+  (its own report: OpenGL ES on "AMD Radeon 8060S", both screens on `card1`), but it opens both
+  cards ("Atomic Mode Setting on GPU 0 / GPU 1") and offers `zwp_linux_dmabuf_v1` version 6. Its
+  binary carries `KWIN_DRM_FORCE_GL_FINISH_MGPU_COPY` and `KWIN_ALLOW_VULKAN_MGPU_COPIES`: since
+  6.8.0 (here from Oct 15) KWin does the cross-GPU copy of a client's frames itself.
+- **Two tools added for this:** `tools/panic-capture/` (EFI pstore, so the next panic leaves a
+  record) and `tools/desktop-kwin-off-egpu/` (`KWIN_DRM_DEVICES` = the Radeon only, with a login
+  script that turns itself off after a failed login). Whether keeping KWin off the card prevents
+  the drop is the open test.

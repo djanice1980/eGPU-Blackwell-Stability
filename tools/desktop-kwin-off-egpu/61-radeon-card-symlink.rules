@@ -1,0 +1,5 @@
+# A stable, colon-free name for the integrated Radeon's DRM device node: /dev/dri/radeon-card.
+# KWIN_DRM_DEVICES is a colon-separated list, so the /dev/dri/by-path names (which contain
+# colons) cannot be used in it, and cardN numbers are not stable across boots.
+# Matches the card node only (not renderD*, not connectors) of the device driven by amdgpu.
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ENV{DEVTYPE}=="drm_minor", DRIVERS=="amdgpu", SYMLINK+="dri/radeon-card"
