@@ -56,6 +56,14 @@ PlasmoidItem {
     property int igpuTemp: 0
     property int igpuPkgPwr: 0      // whole APU package (CPU + GPU), not the GPU alone
 
+    // Driver build check from the backend: "ok", "unpatched" (stock NVIDIA build, the eGPU
+    // patches are missing), "reboot" (a new build is installed, the old one is loaded) or "".
+    property string drvState: ""
+    property string drvNote: ""
+
+    toolTipMainText: root.tr("GPU Monitor")
+    toolTipSubText: root.drvNote
+
     // One telemetry block (usage bar, memory bar, a detail row, temperature), used for both
     // GPUs. An inline component cannot see `root`, so everything arrives through properties.
     component TelemetryColumn : ColumnLayout {
@@ -270,6 +278,8 @@ PlasmoidItem {
                     root.igpuGttTotal = parsed.igpu_gtt_total || 0.0;
                     root.igpuTemp = parsed.igpu_temp || 0;
                     root.igpuPkgPwr = parsed.igpu_pkg_pwr || 0;
+                    root.drvState = parsed.drv_state || "";
+                    root.drvNote = parsed.drv_note || "";
 
                     root.initialLoaded = true;
                 } catch(e) {
@@ -292,6 +302,14 @@ PlasmoidItem {
         onTriggered: backend.refresh()
     }
 
+    Timer {
+        id: slowPollTimer
+        interval: 600000
+        running: !root.expanded
+        repeat: true
+        onTriggered: backend.refresh()
+    }
+
     onExpandedChanged: {
         if (root.expanded) {
             backend.refresh();
@@ -307,7 +325,10 @@ PlasmoidItem {
         onClicked: root.expanded = !root.expanded
         Kirigami.Icon {
             anchors.fill: parent
-            source: root.currentMode >= 3 ? "video-display" : "video-television"
+            // A stock driver build replaces the icon outright: it must not be missed.
+            source: root.drvState === "unpatched" ? "dialog-warning"
+                  : (root.drvState === "reboot" ? "system-reboot"
+                  : (root.currentMode >= 3 ? "video-display" : "video-television"))
         }
     }
 
@@ -363,6 +384,14 @@ PlasmoidItem {
 
         Kirigami.Separator {
             Layout.fillWidth: true
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            visible: root.drvState === "unpatched" || root.drvState === "reboot"
+            type: root.drvState === "unpatched" ? Kirigami.MessageType.Error : Kirigami.MessageType.Warning
+            text: root.drvNote
         }
 
         Item {

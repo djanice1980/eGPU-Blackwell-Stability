@@ -51,6 +51,14 @@ This fork keeps the excellent status panel and deletes every side effect:
   whole chip's package power (CPU and GPU together), so the widget shows it in its own row
   labeled "Package power", not beside the usage figure as it does for the eGPU. With another driver (Intel) those files do not exist and the widget shows the
   name and status only.
+- **Driver build warning (v1.7.0).** Where this repo's rebuild hook is installed, the backend
+  checks the NVIDIA module installed for the running kernel. If it is a stock build (the eGPU
+  patches are missing, as happens when a driver update arrives before its patch set), the
+  panel icon turns into a warning sign and the popup shows a red banner with the hook's
+  reason. If a new build is installed but the old one is still loaded, it says a reboot is
+  pending. On a machine without the hook nothing is checked. The widget also re-checks every
+  10 minutes while closed, and `nvidia-smi` calls are bounded to 5 s so a wedged driver cannot
+  hang the backend.
 - **"Speed" (PCIe link) field removed** — `LnkSta` on a Thunderbolt-tunneled device is
   virtualized by the TB controller and does not reflect real bandwidth. Showing it
   invites wrong conclusions; measure with `nvbandwidth` instead.

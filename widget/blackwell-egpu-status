@@ -65,6 +65,43 @@ for d in /sys/class/drm/card[0-9]/device /sys/class/drm/card[0-9][0-9]/device; d
     break
 done
 
+# Driver build check: is the NVIDIA module installed for this kernel the one with the eGPU
+# patches, and is it the one that is loaded? Only where this repo's rebuild hook is installed
+# (its config or status file exists); elsewhere a stock driver is the normal case.
+#   drv_state: ok | unpatched | reboot | "" (not checked)
+DRV_STATE=""; DRV_NOTE=""
+HOOK_STATUS=/var/lib/nvidia-egpu-rebuild/status
+if [ -f /etc/nvidia-egpu-rebuild.conf ] || [ -f "$HOOK_STATUS" ]; then
+    KO=$(modinfo -n nvidia 2>/dev/null || true)
+    if [ -n "$KO" ] && [ -f "$KO" ]; then
+        # Reading the module takes ~0.2 s; cache the answer until the file changes.
+        KEY="$KO $(stat -c '%Y %s' "$KO" 2>/dev/null)"
+        DRV_CACHE="$CACHE_DIR/drvcheck"
+        if [ "$(sed -n 1p "$DRV_CACHE" 2>/dev/null)" != "$KEY" ]; then
+            case "$KO" in
+                *.zst) RD=zstdcat ;; *.xz) RD=xzcat ;; *.gz) RD=zcat ;; *) RD=cat ;;
+            esac
+            HAS=$($RD "$KO" 2>/dev/null | strings | grep -c "external GPU detected" || true)
+            printf '%s\n%s\n%s\n%s\n' "$KEY" "${HAS:-0}" \
+                "$(modinfo -F srcversion "$KO" 2>/dev/null)" "$(modinfo -F version "$KO" 2>/dev/null)" > "$DRV_CACHE"
+        fi
+        HAS=$(sed -n 2p "$DRV_CACHE"); INST_SRC=$(sed -n 3p "$DRV_CACHE"); INST_VER=$(sed -n 4p "$DRV_CACHE")
+        LOADED_SRC=$(cat /sys/module/nvidia/srcversion 2>/dev/null || true)
+        if [ "${HAS:-0}" = "0" ]; then
+            DRV_STATE="unpatched"
+            REASON=$(sed -n 's/^reason=//p' "$HOOK_STATUS" 2>/dev/null | head -n1)
+            DRV_NOTE="NVIDIA driver $INST_VER is the stock build: the eGPU patches are missing${REASON:+ ($REASON)}. Add the patch set, then run: sudo nvidia-egpu-rebuild"
+        elif [ -n "$LOADED_SRC" ] && [ -n "$INST_SRC" ] && [ "$LOADED_SRC" != "$INST_SRC" ]; then
+            DRV_STATE="reboot"
+            DRV_NOTE="A new NVIDIA driver build ($INST_VER) is installed, but the old one is still loaded. Reboot to use it."
+        else
+            DRV_STATE="ok"
+        fi
+    fi
+fi
+# keep the note safe to embed in JSON
+DRV_NOTE=$(printf '%s' "$DRV_NOTE" | tr -d '"\\' | tr '\n' ' ')
+
 if [ -n "$TB_DEVICE" ]; then
     if [ -f "$TB_DEVICE/device_name" ]; then
         EGPU_NAME=$(tr -d '"' < "$TB_DEVICE/device_name" | xargs || true)
@@ -73,10 +110,15 @@ if [ -n "$TB_DEVICE" ]; then
 
     AUTH=$(cat "$TB_DEVICE/authorized" 2>/dev/null || echo 0)
 
-    # One query doubles as liveness probe and telemetry fetch.
+    # One query doubles as liveness probe and telemetry fetch. Bounded: with the driver
+    # wedged (a removal that never finished) nvidia-smi can block for good.
     # If the driver has the card, mode 3; a soft loss drops us back to mode 2.
-    TELEMETRY=$(nvidia-smi --query-gpu=name,utilization.gpu,power.draw,memory.used,memory.total,temperature.gpu,pstate \
+    TELEMETRY=$(timeout 5 nvidia-smi --query-gpu=name,utilization.gpu,power.draw,memory.used,memory.total,temperature.gpu,pstate \
         --format=csv,noheader,nounits 2>/dev/null | head -n1 || true)
+
+    # nvidia-smi answers "No devices were found" on stdout when the driver has no GPU:
+    # only a comma-separated line is telemetry.
+    case "$TELEMETRY" in *,*,*,*) ;; *) TELEMETRY="" ;; esac
 
     if [ -n "$TELEMETRY" ]; then
         MODE=3
@@ -86,7 +128,7 @@ if [ -n "$TB_DEVICE" ]; then
         GPU_UTIL=$(num "$GPU_UTIL"); PWR_CURR=$(num "$PWR_CURR")
         VRAM_USED=$(num "$VRAM_USED"); VRAM_TOTAL=$(num "$VRAM_TOTAL")
         GPU_TEMP=$(num "$GPU_TEMP")
-        read -r PCIE_RX PCIE_TX <<< "$(nvidia-smi dmon -s t -c 1 2>/dev/null | awk 'NR>2 {print $2, $3}' | head -n1)" || true
+        read -r PCIE_RX PCIE_TX <<< "$(timeout 5 nvidia-smi dmon -s t -c 1 2>/dev/null | awk 'NR>2 {print $2, $3}' | head -n1)" || true
         PCIE_RX=$(num "${PCIE_RX:-0}"); PCIE_TX=$(num "${PCIE_TX:-0}")
     elif [ "$AUTH" = "1" ]; then
         MODE=2
@@ -95,7 +137,8 @@ if [ -n "$TB_DEVICE" ]; then
     fi
 fi
 
-printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s,"igpu_tel":%s,"igpu_util":%s,"igpu_vram_used":%s,"igpu_vram_total":%s,"igpu_gtt_used":%s,"igpu_gtt_total":%s,"igpu_temp":%s,"igpu_pkg_pwr":%s}\n' \
+printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s,"igpu_tel":%s,"igpu_util":%s,"igpu_vram_used":%s,"igpu_vram_total":%s,"igpu_gtt_used":%s,"igpu_gtt_total":%s,"igpu_temp":%s,"igpu_pkg_pwr":%s,"drv_state":"%s","drv_note":"%s"}\n' \
     "$MODE" "$IGPU_NAME" "$IGPU_NAME2" "$EGPU_NAME" "$EGPU_MODEL" \
     "$GPU_UTIL" "$PWR_CURR" "$VRAM_USED" "$VRAM_TOTAL" "$GPU_TEMP" "$PCIE_RX" "$PCIE_TX" \
-    "$IGPU_TEL" "$IGPU_UTIL" "$IGPU_VRAM_USED" "$IGPU_VRAM_TOTAL" "$IGPU_GTT_USED" "$IGPU_GTT_TOTAL" "$IGPU_TEMP" "$IGPU_PKG_PWR"
+    "$IGPU_TEL" "$IGPU_UTIL" "$IGPU_VRAM_USED" "$IGPU_VRAM_TOTAL" "$IGPU_GTT_USED" "$IGPU_GTT_TOTAL" "$IGPU_TEMP" "$IGPU_PKG_PWR" \
+    "$DRV_STATE" "$DRV_NOTE"

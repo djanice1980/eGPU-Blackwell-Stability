@@ -3699,4 +3699,16 @@ Details and log: [the 620.85.02 set's README](../patches-620.85.02/README.md).
   for 7.3.8-1. Install: `sudo nvidia-egpu-rebuild`, reboot.
 - **Check after any driver update:** the hook's last line must not end in `UNPATCHED`:
   `grep "egpu-rebuild\] OK" /var/log/pacman.log | tail -1`.
-- **To do:** make an unpatched build impossible to miss (a marker the GPU Monitor widget shows).
+- **Done the same day: an unpatched build can no longer go unnoticed.**
+  - The hook writes `/var/lib/nvidia-egpu-rebuild/status` after every install: version, kernel,
+    `patched=yes|no`, the patch set's fingerprint and, for a stock build, the reason.
+  - The GPU Monitor widget (v1.7.0) checks the installed module itself. A stock build turns
+    its panel icon into a warning sign and puts a red banner in the popup; a build that is
+    installed but not yet loaded shows "reboot pending".
+  - The hook's "already installed, nothing to do" now requires that the status file matches
+    the tree (version, kernel, patch set), so a port whose build or install failed is not
+    skipped on the next run.
+  - Tested on a scratch clone with only the root-only install stubbed: no set -> stock build
+    and `patched=no`; set present -> re-port and `patched=yes`; second run -> nothing to do;
+    status file missing -> rebuilds.
+  - Install: `sudo bash pacman-hook/install-hook.sh`, `widget/install.sh`.

@@ -22,12 +22,14 @@ stub = '''Item {
     property var preferredRepresentation
     property bool expanded: true
     property bool hideOnWindowDeactivate
+    property string toolTipMainText
+    property string toolTipSubText
     width: 460; height: 460
     Rectangle { id: harnessBox; anchors.fill: parent; color: "#eff0f1"
         Loader { anchors.fill: parent; sourceComponent: root.fullRepresentation } }
     Timer { interval: 4000; running: true; onTriggered: harnessBox.grabToImage(function(r) {
         r.saveToFile("%s");
-        console.log("HARNESS igpu tel=" + root.igpuTel + " util=" + root.igpuUtil + " vram=" + root.igpuVramUsed + "/" + root.igpuVramTotal
+        console.log("HARNESS drv=" + root.drvState + " igpu tel=" + root.igpuTel + " util=" + root.igpuUtil + " vram=" + root.igpuVramUsed + "/" + root.igpuVramTotal
             + " gtt=" + root.igpuGttUsed + "/" + root.igpuGttTotal + " temp=" + root.igpuTemp + " pkg=" + root.igpuPkgPwr
             + " | egpu mode=" + root.currentMode + " util=" + root.gpuUtil + " vram=" + root.vramUsed + "/" + root.vramTotal);
         Qt.quit(); }) }
