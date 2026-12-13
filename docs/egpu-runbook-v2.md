@@ -3691,7 +3691,8 @@ Details and log: [the 620.85.02 set's README](../patches-620.85.02/README.md).
   on the dead GPU forever inside the kernel's hot-plug thread, with the NVKMS lock held. For the
   next 24 hours: replugging did nothing, there was no NVIDIA DRM node, hidden KWin test sessions
   stuck in state R, and the Bluetooth keyboard paused and repeated keys (the stuck thread runs at
-  real-time priority; the link to the keyboard is likely, not proven).
+  real-time priority). The keyboard was fine again right after the reboot that cleared the thread,
+  so treat keyboard pauses and repeating keys as a sign of this hang.
 - **How to recognize it:** `ps -eo pid,stat,time,comm | grep pciehp` shows an `irq/*-pciehp`
   thread in state R with hours of CPU time, and the kernel log repeats
   `Error while waiting for GPU progress` every 5 s. Reboot; nothing else clears it.
