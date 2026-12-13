@@ -3680,3 +3680,23 @@ Details: the C10 section of [the patch set's README](../patches-620.73.04/README
   close of a client safe instead of tearing it down at removal, or find out first what the
   desktop's KWin did after the revoke (needs a second way into the machine: ssh from another
   device, then `cat /proc/<pid>/stack` and `sysrq-w` before powering off).
+
+## Dec 13 — a week on the stock driver; one drop hung hot-plug for 24 hours; set ported to 620.85.02
+
+Details and log: [the 620.85.02 set's README](../patches-620.85.02/README.md).
+
+- **Dec 7:** `nvidia-utils` 620.85.02 arrived with kernel 7.3.8-1. No patch set existed, so the hook
+  built the stock driver. Its warning was only in pacman's output and nobody saw it.
+- **Dec 12 11:49:21:** link drop while a game ran on the card. NVIDIA's own removal path waited
+  on the dead GPU forever inside the kernel's hot-plug thread, with the NVKMS lock held. For the
+  next 24 hours: replugging did nothing, there was no NVIDIA DRM node, hidden KWin test sessions
+  stuck in state R, and the Bluetooth keyboard paused and repeated keys (the stuck thread runs at
+  real-time priority; the link to the keyboard is likely, not proven).
+- **How to recognize it:** `ps -eo pid,stat,time,comm | grep pciehp` shows an `irq/*-pciehp`
+  thread in state R with hours of CPU time, and the kernel log repeats
+  `Error while waiting for GPU progress` every 5 s. Reboot; nothing else clears it.
+- **Dec 13:** the seven patches ported to 620.85.02 (no overlap with NVIDIA's changes), built
+  for 7.3.8-1. Install: `sudo nvidia-egpu-rebuild`, reboot.
+- **Check after any driver update:** the hook's last line must not end in `UNPATCHED`:
+  `grep "egpu-rebuild\] OK" /var/log/pacman.log | tail -1`.
+- **To do:** make an unpatched build impossible to miss (a marker the GPU Monitor widget shows).
