@@ -3713,3 +3713,23 @@ Details and log: [the 620.85.02 set's README](../patches-620.85.02/README.md).
     and `patched=no`; set present -> re-port and `patched=yes`; second run -> nothing to do;
     status file missing -> rebuilds.
   - Install: `sudo bash pacman-hook/install-hook.sh`, `widget/install.sh`.
+
+## Dec 13 15:26 — link drop in ordinary desktop use, then a kernel panic (patched 620.85.02)
+
+Log: [logs/2026-12-13-1526-drop-on-desktop-kernel-panic.log](logs/2026-12-13-1526-drop-on-desktop-kernel-panic.log)
+(it ends at the first line of the fault; the panic took the rest).
+
+- **What ran:** the game, started on the real desktop at 15:20:34, rendering on the 5070 Ti at
+  2562 x 1440 (its own log), shown by the desktop's KWin on the Radeon's screen. No hidden test
+  compositor was involved.
+- **15:26:46:** `Link Down`, about 372 s into the game. The patched driver's removal ran as
+  designed: G10 (`gpuLost=true`), the C5 sink (`detector_class=1`), C7, C8.
+- **15:26:51.025:** the desktop's KWin logged `A graphics reset attributable to the current GL
+  context occurred.` It keeps a context on the eGPU (17 MiB in `nvidia-smi`).
+- **15:26:51.031:** `BUG: unable to handle page fault for address: ffffcc0f0dca2a00`, in the same
+  millisecond as RM's `iovaspaceDestruct_IMPL: 2 left-over mappings`. The journal ends there and
+  the screen showed a kernel panic. Same class as the earlier post-drop faults (a mapping the
+  driver had just destroyed), but fatal to the kernel this time, and the trace is lost.
+- **Not known:** which code faulted, and why the link dropped in desktop use.
+- **To capture the next one:** nothing persists a panic on this machine today (`pstore` has no
+  backend: `CONFIG_EFI_VARS_PSTORE_DEFAULT_DISABLE=y`, `systemd-pstore` disabled).
