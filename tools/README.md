@@ -109,3 +109,16 @@ leaves its last messages in `/var/lib/systemd/pstore/` at the next boot. Without
 machine leaves nothing: the Dec 13 15:26 panic's trace was lost. Limine layout only (CachyOS).
 `--remove` undoes it. The config edit was tested against a copy (add, repeat, remove restores the
 file byte for byte); the root steps were not run by me.
+
+## link-speed-lock/ (Dec 16) — experiment
+`sudo bash enable.sh` adds `options nvidia NVreg_RegistryDwords="RMPcieLinkSpeed=0xA0"` to
+`/etc/modprobe.d/zz-nvidia-egpu.conf`: the NVIDIA driver's own setting for which PCIe generations
+the card may use, here with Gen4 and Gen5 disabled. `gen3-cap` already pins the link at Gen3 from
+outside, but the card's firmware does not know that and may still try to change speed with its
+power state. A report of an AMD eGPU on an Intel Barlow Ridge controller found the link became
+stable only when the GPU driver itself stopped managing the link speed; this is the NVIDIA
+counterpart of that change.
+
+**Unproven.** The setting is undocumented: the open source has only its name and bit layout
+(`nvrm_registry.h`), and it is read by the card's closed firmware. `--remove` undoes it. The file
+edit was tested against a copy; no result on the real card yet.

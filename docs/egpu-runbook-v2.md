@@ -3742,3 +3742,19 @@ Log: [logs/2026-12-13-1526-drop-on-desktop-kernel-panic.log](logs/2026-12-13-152
   record) and `tools/desktop-kwin-off-egpu/` (`KWIN_DRM_DEVICES` = the Radeon only, with a login
   script that turns itself off after a failed login). Whether keeping KWin off the card prevents
   the drop is the open test.
+
+## Dec 16 — widget shows the card's link; experiment: the driver's own link-speed setting
+
+- **GPU Monitor 1.8.0** shows the card's own link (`Link: Gen3 x4`) and `(not capped)` when the
+  Gen3 cap is gone, which is the state after a drop until the next boot.
+- **State:** kernel 7.3.9-1 with the patched 620.85.02; panic capture (`efi_pstore`) and
+  `KWIN_DRM_DEVICES` = the Radeon are both active. No desktop game session with the card yet.
+- **Experiment, `tools/link-speed-lock/`:** David pointed at a report of an AMD eGPU behind an
+  Intel Barlow Ridge controller whose link only behaved once the GPU driver's own PCIe speed
+  management was turned off (amdgpu's PCIe DPM; pinning the speed with `setpci` was undone
+  within 0.2 s there). Same controller family as the Core X V2. Here the outside pin holds
+  (Gen3 on every sample on Dec 1), but that shows where the link ends up, not whether the
+  card's firmware still tries to change speed and retrains the link each time. The NVIDIA
+  counterpart is `NVreg_RegistryDwords="RMPcieLinkSpeed=0xA0"` (Gen4 and Gen5 disabled).
+  Undocumented and read by closed firmware, so its effect is unproven. Check after a reboot
+  with the card attached: `grep -i RegistryDwords /proc/driver/nvidia/params`.
