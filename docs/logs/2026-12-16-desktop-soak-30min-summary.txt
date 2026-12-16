@@ -1,0 +1,10 @@
+start 2026-12-16 10:24:49  1920x1080  1800s  Vulkan GPU 1
+AER before (cor/nonfatal/fatal): 0000:00:01.2=0/0/0 0000:61:00.0=0/0/0 0000:62:00.0=0/0/0 0000:63:00.0=0/0/0 
+on the card 6 s in: vkcube, 128 MiB;
+vkcube exit 124 after 1806 s (124 = ran the full time and was stopped by the timer)
+AER after  (cor/nonfatal/fatal): 0000:00:01.2=0/0/0 0000:61:00.0=0/0/0 0000:62:00.0=0/0/0 0000:63:00.0=0/0/0 
+AER lines that changed during the run: 1 distinct reading(s)
+gpu samples 9015; avg 36.3 W, max 172.4 W; link: Gen3 x4=9015; pstates: P3=164 P5=145 P8=2122 P0=6405 P1=179
+PCIe traffic: avg rx 23 MB/s, avg tx 908 MB/s, max tx 1999 MB/s over 1723 s
+kernel since start: 0 link/driver error line(s)
+taint: 12288

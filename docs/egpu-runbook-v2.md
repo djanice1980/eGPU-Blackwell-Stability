@@ -3758,3 +3758,16 @@ Log: [logs/2026-12-13-1526-drop-on-desktop-kernel-panic.log](logs/2026-12-13-152
   counterpart is `NVreg_RegistryDwords="RMPcieLinkSpeed=0xA0"` (Gen4 and Gen5 disabled).
   Undocumented and read by closed firmware, so its effect is unproven. Check after a reboot
   with the card attached: `grep -i RegistryDwords /proc/driver/nvidia/params`.
+- **Dec 16 10:24, first desktop soak with all three changes live: 30 minutes, no drop.**
+  Summary: [logs/2026-12-16-desktop-soak-30min-summary.txt](logs/2026-12-16-desktop-soak-30min-summary.txt).
+  `tools/desktop-soak.sh 1800 1920 1080`: `vkcube` on the 5070 Ti in a 1920 x 1080 window on the
+  desktop, KWin off the card (only `vkcube` in `nvidia-smi`), `RMPcieLinkSpeed=0xA0` confirmed in
+  `/proc/driver/nvidia/params`, Gen3 cap applied.
+  - Link: Gen3 x4 on all 9,015 samples, through many power-state changes (P0 6,405, P8 2,122,
+    P1 179, P3 164, P5 145 samples).
+  - Traffic: 908 MB/s card-to-host on average, peaks of 2.0 GB/s.
+  - AER: 0 correctable, non-fatal and fatal on all four devices, before, during and after.
+  - Kernel: no link or driver error line; taint 12288.
+  - Reading: the same frame size dropped the link 16 times within 17 minutes when a compositor
+    ran on the card. One clean run does not prove the fix, and it cannot say which of the two
+    changes since Dec 13 (KWin off the card, the driver's link-speed setting) matters.

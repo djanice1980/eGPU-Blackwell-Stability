@@ -122,3 +122,11 @@ counterpart of that change.
 **Unproven.** The setting is undocumented: the open source has only its name and bit layout
 (`nvrm_registry.h`), and it is read by the card's closed firmware. `--remove` undoes it. The file
 edit was tested against a copy; no result on the real card yet.
+
+## desktop-soak.sh (Dec 16)
+Soak test for the link in desktop use: `vkcube` rendered on the NVIDIA card in a window on the real
+desktop for a set time, while it logs the card's link generation, width, power state and draw (5 Hz),
+PCIe traffic (1 Hz) and the AER counters of the four devices on the path (0.5 Hz), then prints a
+summary with the kernel's link and driver error lines.
+Usage: `tools/desktop-soak.sh <seconds> <width> <height> <tag>`; output goes next to the script.
+It opens a window. A drop during the test can crash the kernel (see the runbook), so save work first.
