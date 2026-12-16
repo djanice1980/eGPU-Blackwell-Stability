@@ -23,16 +23,22 @@ IGPU_NAME2=$(tr -d '"' < "$IGPU2_FILE" 2>/dev/null || true)
 IGPU_NAME=${IGPU_NAME:-Integrated Graphics}
 IGPU_NAME2=${IGPU_NAME2:-Integrated GPU}
 
+# GPU_MONITOR_TB_DEVICE overrides the detection below (for tests only).
 # Thunderbolt/USB4 child router: plain N-M entries only (skips domainN, N-0
 # built-in root switches, and N-M:X.Y retimers)
 TB_DEVICE=$(ls -d /sys/bus/thunderbolt/devices/*-* 2>/dev/null \
     | grep -E '/[0-9]+-[0-9]+$' | grep -vE -- '-0$' | head -n1 || true)
+TB_DEVICE="${GPU_MONITOR_TB_DEVICE:-$TB_DEVICE}"
 
 MODE=0
 EGPU_NAME="None"
 EGPU_MODEL="None"
 GPU_UTIL=0; PWR_CURR=0; VRAM_USED=0; VRAM_TOTAL=0; GPU_TEMP=0; PCIE_RX=0; PCIE_TX=0
 PSTATE=""
+# The card's own PCIe link to the enclosure, as the driver reports it: current generation,
+# the highest the link may use, and the width. LINK_CAP: 1 = capped as tools/gen3-cap set it,
+# 0 = not capped (the state after a link drop, until the next boot), -1 = not known.
+LINK_GEN=0; LINK_MAX=0; LINK_WIDTH=0; LINK_CAP=-1
 
 num() {
     # keep digits and a single dot, else 0
@@ -113,7 +119,7 @@ if [ -n "$TB_DEVICE" ]; then
     # One query doubles as liveness probe and telemetry fetch. Bounded: with the driver
     # wedged (a removal that never finished) nvidia-smi can block for good.
     # If the driver has the card, mode 3; a soft loss drops us back to mode 2.
-    TELEMETRY=$(timeout 5 nvidia-smi --query-gpu=name,utilization.gpu,power.draw,memory.used,memory.total,temperature.gpu,pstate \
+    TELEMETRY=$(timeout 5 nvidia-smi --query-gpu=name,utilization.gpu,power.draw,memory.used,memory.total,temperature.gpu,pstate,pcie.link.gen.current,pcie.link.gen.max,pcie.link.width.current \
         --format=csv,noheader,nounits 2>/dev/null | head -n1 || true)
 
     # nvidia-smi answers "No devices were found" on stdout when the driver has no GPU:
@@ -122,7 +128,17 @@ if [ -n "$TB_DEVICE" ]; then
 
     if [ -n "$TELEMETRY" ]; then
         MODE=3
-        IFS=',' read -r EGPU_MODEL GPU_UTIL PWR_CURR VRAM_USED VRAM_TOTAL GPU_TEMP PSTATE <<< "$TELEMETRY"
+        IFS=',' read -r EGPU_MODEL GPU_UTIL PWR_CURR VRAM_USED VRAM_TOTAL GPU_TEMP PSTATE LINK_GEN LINK_MAX LINK_WIDTH <<< "$TELEMETRY"
+        LINK_GEN=$(num "${LINK_GEN:-0}"); LINK_MAX=$(num "${LINK_MAX:-0}"); LINK_WIDTH=$(num "${LINK_WIDTH:-0}")
+        LINK_GEN=${LINK_GEN%%.*}; LINK_MAX=${LINK_MAX%%.*}; LINK_WIDTH=${LINK_WIDTH%%.*}
+        # Capped? Compare the highest generation the link may use with the cap script's target.
+        CAP_SCRIPT=/usr/local/bin/nvidia-egpu-cap-and-load
+        if [ -r "$CAP_SCRIPT" ] && [ "${LINK_MAX:-0}" -gt 0 ]; then
+            CAP_TARGET=$(sed -n 's/^TARGET_GEN="${TARGET_GEN:-\([0-9]\)}".*/\1/p' "$CAP_SCRIPT" | head -n1)
+            if [ -n "$CAP_TARGET" ]; then
+                if [ "$LINK_MAX" -le "$CAP_TARGET" ]; then LINK_CAP=1; else LINK_CAP=0; fi
+            fi
+        fi
         EGPU_MODEL=$(echo "$EGPU_MODEL" | xargs)
         PSTATE=$(echo "$PSTATE" | xargs)
         GPU_UTIL=$(num "$GPU_UTIL"); PWR_CURR=$(num "$PWR_CURR")
@@ -137,8 +153,8 @@ if [ -n "$TB_DEVICE" ]; then
     fi
 fi
 
-printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s,"igpu_tel":%s,"igpu_util":%s,"igpu_vram_used":%s,"igpu_vram_total":%s,"igpu_gtt_used":%s,"igpu_gtt_total":%s,"igpu_temp":%s,"igpu_pkg_pwr":%s,"drv_state":"%s","drv_note":"%s"}\n' \
+printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s,"igpu_tel":%s,"igpu_util":%s,"igpu_vram_used":%s,"igpu_vram_total":%s,"igpu_gtt_used":%s,"igpu_gtt_total":%s,"igpu_temp":%s,"igpu_pkg_pwr":%s,"drv_state":"%s","drv_note":"%s","link_gen":%s,"link_max":%s,"link_width":%s,"link_cap":%s}\n' \
     "$MODE" "$IGPU_NAME" "$IGPU_NAME2" "$EGPU_NAME" "$EGPU_MODEL" \
     "$GPU_UTIL" "$PWR_CURR" "$VRAM_USED" "$VRAM_TOTAL" "$GPU_TEMP" "$PCIE_RX" "$PCIE_TX" \
     "$IGPU_TEL" "$IGPU_UTIL" "$IGPU_VRAM_USED" "$IGPU_VRAM_TOTAL" "$IGPU_GTT_USED" "$IGPU_GTT_TOTAL" "$IGPU_TEMP" "$IGPU_PKG_PWR" \
-    "$DRV_STATE" "$DRV_NOTE"
+    "$DRV_STATE" "$DRV_NOTE" "$LINK_GEN" "$LINK_MAX" "$LINK_WIDTH" "$LINK_CAP"

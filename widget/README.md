@@ -59,6 +59,13 @@ This fork keeps the excellent status panel and deletes every side effect:
   pending. On a machine without the hook nothing is checked. The widget also re-checks every
   10 minutes while closed, and `nvidia-smi` calls are bounded to 5 s so a wedged driver cannot
   hang the backend.
+- **Link line for the eGPU (v1.8.0).** Shows the card's own PCIe link to the enclosure as the
+  NVIDIA driver reports it (`pcie.link.gen.current` and width), for example `Link: Gen3 x4`.
+  Where `tools/gen3-cap` is installed it also compares the highest generation the link may use
+  with the cap's target and, when the cap is gone, shows `(not capped)` in the warning color.
+  That is the state after a link drop: the card returns with the driver still loaded, the cap
+  script skips it, and it stays uncapped until the next boot. This is not the field upstream
+  had (next item): that one read the tunnel's virtual link, this one the card's real link.
 - **"Speed" (PCIe link) field removed** — `LnkSta` on a Thunderbolt-tunneled device is
   virtualized by the TB controller and does not reflect real bandwidth. Showing it
   invites wrong conclusions; measure with `nvbandwidth` instead.

@@ -59,6 +59,11 @@ PlasmoidItem {
     // Driver build check from the backend: "ok", "unpatched" (stock NVIDIA build, the eGPU
     // patches are missing), "reboot" (a new build is installed, the old one is loaded) or "".
     property string drvState: ""
+    // The eGPU's own PCIe link (generation, width) and whether the Gen cap is still on it
+    // (1 yes, 0 no, -1 not known). After a link drop the card comes back uncapped.
+    property int linkGen: 0
+    property int linkWidth: 0
+    property int linkCap: -1
     property string drvNote: ""
 
     toolTipMainText: root.tr("GPU Monitor")
@@ -280,6 +285,9 @@ PlasmoidItem {
                     root.igpuPkgPwr = parsed.igpu_pkg_pwr || 0;
                     root.drvState = parsed.drv_state || "";
                     root.drvNote = parsed.drv_note || "";
+                    root.linkGen = parsed.link_gen || 0;
+                    root.linkWidth = parsed.link_width || 0;
+                    root.linkCap = (parsed.link_cap === undefined) ? -1 : parsed.link_cap;
 
                     root.initialLoaded = true;
                 } catch(e) {
@@ -564,6 +572,16 @@ PlasmoidItem {
                             font.pixelSize: Kirigami.Units.gridUnit * 0.7
                             opacity: 0.6
                             visible: root.currentMode !== 0
+                        }
+
+                        QQC2.Label {
+                            // the card's own link to the enclosure, not the tunnel's
+                            text: root.tr("Link: %1", "Gen" + root.linkGen + " x" + root.linkWidth
+                                          + (root.linkCap === 0 ? " (" + root.tr("not capped") + ")" : ""))
+                            font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                            color: root.linkCap === 0 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
+                            opacity: root.linkCap === 0 ? 1.0 : 0.6
+                            visible: root.currentMode >= 3 && root.linkGen > 0
                         }
 
                         QQC2.Label {
