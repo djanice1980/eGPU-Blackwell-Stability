@@ -39,7 +39,7 @@ stub = '''Item {
         r.saveToFile("%s");
         console.log("HARNESS drv=" + root.drvState + " igpu tel=" + root.igpuTel + " util=" + root.igpuUtil + " vram=" + root.igpuVramUsed + "/" + root.igpuVramTotal
             + " gtt=" + root.igpuGttUsed + "/" + root.igpuGttTotal + " temp=" + root.igpuTemp + " pkg=" + root.igpuPkgPwr
-            + " | egpu mode=" + root.currentMode + " link=Gen" + root.linkGen + "x" + root.linkWidth + " cap=" + root.linkCap + " util=" + root.gpuUtil + " vram=" + root.vramUsed + "/" + root.vramTotal);
+            + " | egpu mode=" + root.currentMode + " link=Gen" + root.linkGen + "x" + root.linkWidth + " cap=" + root.linkCap + " bar1=" + root.bar1Mb + "/" + root.bar1MaxMb + " util=" + root.gpuUtil + " vram=" + root.vramUsed + "/" + root.vramTotal);
         Qt.quit(); }) }
 ''' % png
 assert "PlasmoidItem {" in s

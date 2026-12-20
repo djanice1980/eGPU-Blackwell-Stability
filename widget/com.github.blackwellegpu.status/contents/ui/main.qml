@@ -64,6 +64,15 @@ PlasmoidItem {
     property int linkGen: 0
     property int linkWidth: 0
     property int linkCap: -1
+    // BAR1 of the eGPU in MiB and the largest size it offers; smaller than the largest
+    // means Resizable BAR is not in effect.
+    property int bar1Mb: 0
+    property int bar1MaxMb: 0
+    readonly property bool rebarOff: bar1Mb > 0 && bar1MaxMb > 0 && bar1Mb < bar1MaxMb
+
+    function fmtBar(mb) {
+        return mb >= 1024 ? (mb / 1024) + " GB" : mb + " MB";
+    }
     property string drvNote: ""
 
     toolTipMainText: root.tr("GPU Monitor")
@@ -288,6 +297,8 @@ PlasmoidItem {
                     root.linkGen = parsed.link_gen || 0;
                     root.linkWidth = parsed.link_width || 0;
                     root.linkCap = (parsed.link_cap === undefined) ? -1 : parsed.link_cap;
+                    root.bar1Mb = parsed.bar1_mb || 0;
+                    root.bar1MaxMb = parsed.bar1_max_mb || 0;
 
                     root.initialLoaded = true;
                 } catch(e) {
@@ -582,6 +593,17 @@ PlasmoidItem {
                             color: root.linkCap === 0 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
                             opacity: root.linkCap === 0 ? 1.0 : 0.6
                             visible: root.currentMode >= 3 && root.linkGen > 0
+                        }
+
+                        QQC2.Label {
+                            // BAR1: how much of the card's memory the CPU can reach directly
+                            text: root.rebarOff
+                                  ? root.tr("ReBAR: off (%1)", root.fmtBar(root.bar1Mb) + " / " + root.fmtBar(root.bar1MaxMb))
+                                  : root.tr("ReBAR: %1", (root.bar1MaxMb > 0 ? root.tr("on") + ", " : "") + "BAR1 " + root.fmtBar(root.bar1Mb))
+                            font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                            color: root.rebarOff ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
+                            opacity: root.rebarOff ? 1.0 : 0.6
+                            visible: root.currentMode >= 2 && root.bar1Mb > 0
                         }
 
                         QQC2.Label {

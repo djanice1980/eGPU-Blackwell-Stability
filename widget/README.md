@@ -66,6 +66,11 @@ This fork keeps the excellent status panel and deletes every side effect:
   That is the state after a link drop: the card returns with the driver still loaded, the cap
   script skips it, and it stays uncapped until the next boot. This is not the field upstream
   had (next item): that one read the tunnel's virtual link, this one the card's real link.
+- **ReBAR line for the eGPU (v1.9.0).** Shows the size of the card's BAR1, the window through
+  which the CPU reaches the card's memory, read from sysfs: `ReBAR: on, BAR1 16 GB` when it is
+  at the largest size the card offers, and `ReBAR: off (256 MB / 16 GB)` in the warning color
+  when it is not. On this hardware the boot-time tunnel rebuild leaves it at 256 MB unless
+  `tools/gen3-cap/nvidia-egpu-bar-resize` grows it before the driver loads.
 - **"Speed" (PCIe link) field removed** — `LnkSta` on a Thunderbolt-tunneled device is
   virtualized by the TB controller and does not reflect real bandwidth. Showing it
   invites wrong conclusions; measure with `nvbandwidth` instead.

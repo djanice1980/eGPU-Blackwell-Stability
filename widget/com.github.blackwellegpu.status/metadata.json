@@ -11,7 +11,7 @@
         "Icon": "video-display",
         "Id": "com.github.blackwellegpu.status",
         "Name": "GPU Monitor",
-        "Version": "1.8.0-status",
+        "Version": "1.9.0-status",
         "Website": "https://github.com/DamianKA1993/blackwell-egpu-manager"
     },
     "X-Plasma-API-Minimum-Version": "6.0",

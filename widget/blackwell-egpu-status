@@ -39,6 +39,10 @@ PSTATE=""
 # the highest the link may use, and the width. LINK_CAP: 1 = capped as tools/gen3-cap set it,
 # 0 = not capped (the state after a link drop, until the next boot), -1 = not known.
 LINK_GEN=0; LINK_MAX=0; LINK_WIDTH=0; LINK_CAP=-1
+# BAR1 of the card: the window through which the CPU reaches the card's memory, in MiB, and
+# the largest size the card offers (Resizable BAR). Read from sysfs; needs no driver.
+# 256 MiB of 16384 means Resizable BAR is not in effect (see tools/gen3-cap/nvidia-egpu-bar-resize).
+BAR1_MB=0; BAR1_MAX_MB=0
 
 num() {
     # keep digits and a single dot, else 0
@@ -108,6 +112,23 @@ fi
 # keep the note safe to embed in JSON
 DRV_NOTE=$(printf '%s' "$DRV_NOTE" | tr -d '"\\' | tr '\n' ' ')
 
+# GPU_MONITOR_PCI_ROOT overrides /sys/bus/pci/devices (for tests only).
+for d in "${GPU_MONITOR_PCI_ROOT:-/sys/bus/pci/devices}"/*; do
+    [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] || continue
+    case "$(cat "$d/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
+    read -r BAR_S BAR_E _ < <(sed -n 2p "$d/resource" 2>/dev/null)
+    if [ -n "${BAR_E:-}" ] && [ $(( BAR_E )) -gt $(( BAR_S )) ]; then
+        BAR1_MB=$(( (BAR_E - BAR_S + 1) >> 20 ))
+    fi
+    BAR_MASK=$(cat "$d/resource1_resize" 2>/dev/null || true)
+    if [ -n "$BAR_MASK" ]; then
+        BAR_MASK=$(( 16#$BAR_MASK )); BAR_BIT=0
+        while [ $(( BAR_MASK >> (BAR_BIT + 1) )) -ne 0 ]; do BAR_BIT=$((BAR_BIT + 1)); done
+        [ "$BAR_MASK" -eq 0 ] || BAR1_MAX_MB=$(( 1 << BAR_BIT ))      # bit n = 2^n MiB
+    fi
+    break
+done
+
 if [ -n "$TB_DEVICE" ]; then
     if [ -f "$TB_DEVICE/device_name" ]; then
         EGPU_NAME=$(tr -d '"' < "$TB_DEVICE/device_name" | xargs || true)
@@ -153,8 +174,9 @@ if [ -n "$TB_DEVICE" ]; then
     fi
 fi
 
-printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s,"igpu_tel":%s,"igpu_util":%s,"igpu_vram_used":%s,"igpu_vram_total":%s,"igpu_gtt_used":%s,"igpu_gtt_total":%s,"igpu_temp":%s,"igpu_pkg_pwr":%s,"drv_state":"%s","drv_note":"%s","link_gen":%s,"link_max":%s,"link_width":%s,"link_cap":%s}\n' \
+printf '{"mode":%s,"wait":0,"igpu":"%s","igpu2":"%s","egpu":"%s","egpu2":"%s","link":"N/A","gpu_util":%s,"pwr_curr":%s,"vram_used":%s,"vram_total":%s,"temp":%s,"pcie_rx":%s,"pcie_tx":%s,"igpu_tel":%s,"igpu_util":%s,"igpu_vram_used":%s,"igpu_vram_total":%s,"igpu_gtt_used":%s,"igpu_gtt_total":%s,"igpu_temp":%s,"igpu_pkg_pwr":%s,"drv_state":"%s","drv_note":"%s","link_gen":%s,"link_max":%s,"link_width":%s,"link_cap":%s,"bar1_mb":%s,"bar1_max_mb":%s}\n' \
     "$MODE" "$IGPU_NAME" "$IGPU_NAME2" "$EGPU_NAME" "$EGPU_MODEL" \
     "$GPU_UTIL" "$PWR_CURR" "$VRAM_USED" "$VRAM_TOTAL" "$GPU_TEMP" "$PCIE_RX" "$PCIE_TX" \
     "$IGPU_TEL" "$IGPU_UTIL" "$IGPU_VRAM_USED" "$IGPU_VRAM_TOTAL" "$IGPU_GTT_USED" "$IGPU_GTT_TOTAL" "$IGPU_TEMP" "$IGPU_PKG_PWR" \
-    "$DRV_STATE" "$DRV_NOTE" "$LINK_GEN" "$LINK_MAX" "$LINK_WIDTH" "$LINK_CAP"
+    "$DRV_STATE" "$DRV_NOTE" "$LINK_GEN" "$LINK_MAX" "$LINK_WIDTH" "$LINK_CAP" \
+    "$BAR1_MB" "$BAR1_MAX_MB"
