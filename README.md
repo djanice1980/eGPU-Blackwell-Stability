@@ -98,6 +98,13 @@ even with the stock driver: the Barlow Ridge port renegotiating link speed under
 the Xid-154 trigger. Gen3 x4 costs nothing on a USB4 tunnel. Touches that one port and the
 nvidia modules, nothing else; no kernel command-line change. Cold boot only.
 
+With `NVreg_EnableResizableBar=1` set, it also grows the card's BAR1 to its largest size
+before the driver loads (`nvidia-egpu-bar-resize`). After the boot-time tunnel rebuild the
+driver cannot do that itself, because the enclosure's empty ports hold the address space;
+this step soft-removes those empty ports, resizes through the kernel's `resource1_resize`
+file and rescans. `nvidia-egpu-bar-resize --plan` shows what it would do without changing
+anything.
+
 ```sh
 sudo bash tools/gen3-cap/install.sh      # --remove to undo; reboot with the enclosure attached
 ```

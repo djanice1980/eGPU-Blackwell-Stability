@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# Grow the eGPU's BAR1 (the window through which the CPU reaches the card's memory) to its
+# largest size BEFORE the NVIDIA driver loads. Called by nvidia-egpu-cap-and-load between the
+# link retrain and the modprobe.
+#
+# Why the driver cannot do this by itself here (kernel log of 2026-12-20, kernel 7.3.9):
+#   1. The firmware builds the tunnel with BAR1 at 16 GB.
+#   2. The Thunderbolt driver resets the host router at boot; the card comes back with BAR1
+#      at its 256 MB default.
+#   3. The kernel lays the enclosure out again and gives the three EMPTY hot-plug ports next
+#      to the card's port about 43 GB each; the card's port gets 288 MB.
+#   4. NVreg_EnableResizableBar=1 makes the driver ask for 16 GB down to 512 MB. Every size
+#      fails with "can't assign; no space": the window above the card's port "was not
+#      released (still contains assigned resources)" -- the empty ports' windows.
+#
+# What this does (the kernel's documented procedure for resourceN_resize, see
+# Documentation/ABI/testing/sysfs-bus-pci: "peer devices under the same parent bridge may
+# need to be soft removed"):
+#   a. soft-removes the empty bridge ports beside the card's port (never one with a device
+#      behind it), which frees their windows in the kernel;
+#   b. writes the wanted size to the card's resource1_resize; the kernel releases the windows
+#      above the card up to the root port, sizes them again and assigns the BAR;
+#   c. rescans the bus so the ports come back. This matters: a soft-removed port keeps its
+#      old window in its registers, and that window now overlaps the card's. The rescan makes
+#      the kernel program those windows again from its own state;
+#   d. checks the result in the ports' registers. If the card's BAR has no address, or a
+#      sibling port's window still overlaps the card's, it exits 2 and the caller does NOT
+#      load the driver (a driver on a misrouted window is worse than no driver).
+#
+# Switch: it runs only when the NVIDIA driver option NVreg_EnableResizableBar=1 is set in
+# modprobe.d (the driver's own switch; with the BAR already at its largest size the driver
+# then leaves it alone). REBAR=on|off in the environment overrides that.
+#
+#   nvidia-egpu-bar-resize --plan [GPU]    read-only, no root: show what it would do
+#   sudo nvidia-egpu-bar-resize [GPU]      do it; the GPU must have no driver bound
+# GPU is a PCI address like 0000:63:00.0; default: the first NVIDIA display device.
+# Exit: 0 = fine to load the driver (grown, already large, switched off, or left as it was)
+#       1 = could not start (nothing was changed)
+#       2 = NOT fine to load the driver
+# Side effect: the root port's prefetchable window shrinks from the firmware's 128 GB to what
+# the card needs, until the next boot. Logs to the journal as tag nvidia-egpu-cap.
+set -u
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+TAG=nvidia-egpu-cap
+SYS="${SYS:-/sys}"                 # overridable for the test harness only
+PLAN=0
+STATE=clean                        # clean -> changed -> verified ; "changed" at exit means rc 2
+BDF_RE='^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f]$'
+
+log() { [ "$PLAN" = 1 ] || logger -t "$TAG" -- "bar: $*" 2>/dev/null; echo "[$TAG] bar: $*"; }
+
+# Write a value to a sysfs file; the kernel's error text (if any) lands in SYSW_ERR.
+sysw() { SYSW_ERR=$( { printf '%s\n' "$2" > "$1"; } 2>&1 ); }
+
+devdir()   { echo "$SYS/bus/pci/devices/$1"; }
+present()  { [ -e "$(devdir "$1")" ]; }
+is_bridge() { local c; c=$(cat "$(devdir "$1")/class" 2>/dev/null); [[ "$c" == 0x0604* ]]; }
+children() { ls "$(devdir "$1")" 2>/dev/null | grep -E "$BDF_RE"; }
+driver_of() { local d; d="$(devdir "$1")/driver"; [ -e "$d" ] && basename "$(readlink -f "$d")" || echo none; }
+
+# "start end" of resource N of a device, as decimal numbers ("0 0" = no address).
+res_range() {
+    local line s e
+    line=$(sed -n "$(( $2 + 1 ))p" "$(devdir "$1")/resource" 2>/dev/null)
+    read -r s e _ <<< "$line"
+    echo "$(( ${s:-0} )) $(( ${e:-0} ))"
+}
+# Size of resource N in MiB; 0 when it has no address.
+res_mb() {
+    local s e; read -r s e <<< "$(res_range "$1" "$2")"
+    if [ "$e" -gt "$s" ]; then echo $(( (e - s + 1) >> 20 )); else echo 0; fi
+}
+# "base limit" of a bridge's prefetchable window as programmed in its registers (config
+# 0x24-0x2f); base > limit means the window is closed.
+pref_window() {
+    local b
+    read -r -a b <<< "$(od -A n -t x1 -j 36 -N 12 "$(devdir "$1")/config" 2>/dev/null | tr -s ' \n' ' ')"
+    [ "${#b[@]}" -eq 12 ] || { echo "1 0"; return 1; }
+    local bw=$(( 16#${b[1]}${b[0]} )) lw=$(( 16#${b[3]}${b[2]} ))
+    local bu=$(( 16#${b[7]}${b[6]}${b[5]}${b[4]} )) lu=$(( 16#${b[11]}${b[10]}${b[9]}${b[8]} ))
+    echo "$(( (bu << 32) | ((bw & 0xfff0) << 16) )) $(( (lu << 32) | ((lw & 0xfff0) << 16) | 0xfffff ))"
+}
+am_root() { [ "$EUID" -eq 0 ]; }
+overlaps() { [ "$1" -le "$2" ] && [ "$3" -le "$4" ] && [ "$1" -le "$4" ] && [ "$3" -le "$2" ]; }
+hexr() { printf '0x%x-0x%x' "$1" "$2"; }
+
+switch_on() {
+    case "${REBAR:-}" in on|1) return 0 ;; off|0) return 1 ;; esac
+    local v
+    v=$(modprobe -c 2>/dev/null | awk '$1=="options" && $2=="nvidia"' | grep -o 'NVreg_EnableResizableBar=[0-9]*' | tail -1)
+    [ "${v#*=}" = 1 ]
+}
+
+wait_until() {   # wait_until <tenths of a second> <command...>
+    local n=$1; shift
+    while [ "$n" -gt 0 ]; do "$@" && return 0; sleep 0.1; n=$((n - 1)); done
+    "$@"
+}
+all_gone()    { local p; for p in "${EMPTY[@]}"; do present "$p" && return 1; done; return 0; }
+all_present() { local p; for p in "${EMPTY[@]}"; do present "$p" || return 1; done; return 0; }
+
+# The card's BARs have addresses, and no sibling port's window (read from the registers; for a
+# port that is not back, the window it had when it was removed) overlaps the card's port.
+PROBLEM=""
+verify() {
+    local s1 e1 s3 e3 pb pl wb wl p
+    PROBLEM=""
+    read -r s1 e1 <<< "$(res_range "$GPU" 1)"
+    read -r s3 e3 <<< "$(res_range "$GPU" 3)"
+    [ "$e1" -gt "$s1" ] || { PROBLEM="BAR1 of $GPU has no address"; return 1; }
+    if [ "$HAD_BAR3" = 1 ] && [ "$e3" -le "$s3" ]; then PROBLEM="BAR3 of $GPU has no address"; return 1; fi
+    # Every bridge from the card's port up to the root port must pass BAR1 on.
+    local up w; up=$(readlink -f "$(devdir "$GPU")")
+    while up=$(dirname "$up"); [[ "$(basename "$up")" =~ $BDF_RE ]]; do
+        w=$(pref_window "$(basename "$up")") || { PROBLEM="cannot read the registers of $(basename "$up")"; return 1; }
+        read -r wb wl <<< "$w"
+        if [ "$wb" -gt "$s1" ] || [ "$wl" -lt "$e1" ]; then
+            PROBLEM="the window of $(basename "$up") ($(hexr "$wb" "$wl")) does not cover BAR1 ($(hexr "$s1" "$e1"))"; return 1
+        fi
+    done
+    read -r pb pl <<< "$(pref_window "$BRIDGE")"
+    for p in "${EMPTY[@]}"; do
+        if present "$p"; then
+            w=$(pref_window "$p") || { PROBLEM="cannot read the registers of $p"; return 1; }
+            read -r wb wl <<< "$w"
+        else
+            read -r wb wl <<< "${STALE[$p]}"
+        fi
+        if overlaps "$wb" "$wl" "$pb" "$pl"; then
+            PROBLEM="port $p $(present "$p" && echo "has" || echo "is not back and had") window $(hexr "$wb" "$wl"), which overlaps the card's port window $(hexr "$pb" "$pl")"
+            return 1
+        fi
+    done
+    return 0
+}
+
+main() {
+    if [ "${1:-}" = "--plan" ]; then PLAN=1; shift; fi
+    GPU="${1:-}"
+    if [ -z "$GPU" ]; then
+        local d
+        for d in "$SYS"/bus/pci/devices/*; do
+            [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] || continue
+            [[ "$(cat "$d/class" 2>/dev/null)" == 0x03* ]] || continue
+            GPU=$(basename "$d"); break
+        done
+    fi
+    [ -n "$GPU" ] && present "$GPU" || { log "no NVIDIA GPU on the bus; nothing to do"; return 0; }
+    BRIDGE=$(basename "$(dirname "$(readlink -f "$(devdir "$GPU")")")")
+    [[ "$BRIDGE" =~ $BDF_RE ]] && is_bridge "$BRIDGE" || { log "cannot find the bridge port above $GPU (got '$BRIDGE'); BAR1 left as it is"; return 1; }
+
+    local cur mask maxbit want
+    cur=$(res_mb "$GPU" 1)
+    if ! switch_on; then
+        log "NVreg_EnableResizableBar is not 1 in the driver options; BAR1 left at $cur MiB"; return 0
+    fi
+    mask=$(cat "$(devdir "$GPU")/resource1_resize" 2>/dev/null)
+    mask=$(( 16#${mask:-0} ))
+    [ "$mask" -ne 0 ] || { log "$GPU offers no resizable BAR1 (no resource1_resize); BAR1 left at $cur MiB"; return 0; }
+    maxbit=0; while [ $(( mask >> (maxbit + 1) )) -ne 0 ]; do maxbit=$((maxbit + 1)); done
+    want=$(( 1 << maxbit ))                       # MiB: bit n of the mask means 2^n MiB
+    if [ "$cur" -ge "$want" ]; then
+        log "BAR1 of $GPU is already $cur MiB (largest size it offers); nothing to do"; return 0
+    fi
+    local drv; drv=$(driver_of "$GPU")
+    if [ "$drv" != none ] && [ "$PLAN" = 0 ]; then
+        log "driver $drv is bound to $GPU; BAR1 can only change before the driver loads. Left at $cur MiB"; return 0
+    fi
+
+    # Ports beside the card's port: empty bridges can be soft-removed, anything else stays.
+    EMPTY=(); local held=() p
+    for p in $(children "$(basename "$(dirname "$(readlink -f "$(devdir "$BRIDGE")")")")"); do
+        [ "$p" = "$BRIDGE" ] && continue
+        if is_bridge "$p" && [ -z "$(children "$p")" ]; then EMPTY+=("$p"); else held+=("$p"); fi
+    done
+    declare -g -A STALE=()
+    # A port whose registers cannot be read counts as holding everything: if it then fails to
+    # come back after the rescan, the check below refuses the layout.
+    for p in "${EMPTY[@]}"; do STALE[$p]=$(pref_window "$p") || STALE[$p]="0 9223372036854775807"; done
+    HAD_BAR3=0; [ "$(res_mb "$GPU" 3)" -gt 0 ] && HAD_BAR3=1
+
+    log "$GPU behind $BRIDGE: BAR1 is $cur MiB, offers up to $want MiB (sizes mask $(printf '0x%x' "$mask"))"
+    log "empty ports beside it to soft-remove: ${EMPTY[*]:-none}; left alone: ${held[*]:-none}"
+    if [ "$PLAN" = 1 ]; then
+        for p in "${EMPTY[@]}"; do log "  $p window now $(hexr ${STALE[$p]})"; done
+        [ "$drv" = none ] || log "note: driver $drv is bound now, so a real run would stop here; at boot this runs before the driver loads"
+        log "plan only; nothing changed"; return 0
+    fi
+    am_root || { log "needs root"; return 1; }
+
+    STATE=changed
+    for p in "${EMPTY[@]}"; do
+        sysw "$(devdir "$p")/remove" 1 || log "WARNING: could not soft-remove $p: $SYSW_ERR"
+    done
+    wait_until 30 all_gone || log "WARNING: not every empty port left the bus"
+
+    local bit now got=0
+    for (( bit = maxbit; (1 << bit) > cur; bit-- )); do
+        (( (mask >> bit) & 1 )) || continue
+        sysw "$(devdir "$GPU")/resource1_resize" "$bit"
+        now=$(res_mb "$GPU" 1)
+        if [ "$now" -eq $(( 1 << bit )) ]; then got=1; break; fi
+        log "asking for $(( 1 << bit )) MiB failed (${SYSW_ERR:-no error text}); BAR1 is $now MiB"
+    done
+
+    if [ "${#EMPTY[@]}" -gt 0 ]; then
+        sysw "$(devdir "$BRIDGE")/rescan" 1 || log "WARNING: rescan through $BRIDGE failed: $SYSW_ERR"
+        wait_until 30 all_present || log "WARNING: not every port came back after the rescan"
+    fi
+    if ! verify; then
+        log "first check failed ($PROBLEM); rescanning all PCI buses once"
+        sysw "$SYS/bus/pci/rescan" 1 || log "WARNING: full rescan failed: $SYSW_ERR"
+        [ "${#EMPTY[@]}" -eq 0 ] || wait_until 30 all_present
+        if ! verify; then
+            log "ERROR: $PROBLEM. The driver must NOT be loaded on this layout. Reboot; to skip this step set NVreg_EnableResizableBar=0 in /etc/modprobe.d/zz-nvidia-egpu.conf"
+            return 2
+        fi
+    fi
+    STATE=verified
+    now=$(res_mb "$GPU" 1)
+    if [ "$got" = 1 ]; then
+        log "BAR1 of $GPU: $cur -> $now MiB at $(hexr $(res_range "$GPU" 1)); sibling port windows checked"
+    else
+        log "WARNING: BAR1 of $GPU could not be grown; it is $now MiB. Layout checked, fine to load the driver"
+    fi
+    return 0
+}
+
+# Leaving for any reason after the bus was changed and before the check passed is exit 2.
+on_exit() {
+    local rc=$?
+    if [ "$STATE" = changed ]; then
+        echo "[$TAG] bar: stopped after changing the bus and before the check passed" >&2
+        exit 2
+    fi
+    exit "$rc"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    trap on_exit EXIT
+    main "$@"
+    exit $?
+fi

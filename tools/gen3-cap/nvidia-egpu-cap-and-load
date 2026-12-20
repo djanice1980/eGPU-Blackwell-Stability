@@ -15,6 +15,8 @@
 # added (cold boot, tunnel rebuild). Its twin, nvidia-egpu-unload, runs on GPU removal so
 # that the next add finds no driver loaded (a loaded driver binds in-kernel before udev runs).
 # Never retrains a link whose GPU already has a driver bound. Cold boot only; no hot-plug.
+# Between the retrain and the driver load it calls nvidia-egpu-bar-resize (same folder), which
+# grows the card's BAR1 when NVreg_EnableResizableBar=1 is set; see that file for the why.
 #   sudo nvidia-egpu-cap-and-load            # cap + retrain + load
 #   sudo nvidia-egpu-cap-and-load --status   # show link state, change nothing
 # Requires: pciutils (setpci/lspci). Logs to the journal as tag nvidia-egpu-cap.
@@ -42,7 +44,9 @@ rd() { setpci -s "$1" "CAP_EXP+$2.w" 2>/dev/null; }
 lnksta() { local v; v=$((16#$(rd "$1" 12))); printf 'speed=Gen%d width=x%d training=%d dl_active=%d' $((v&0xf)) $(((v>>4)&0x3f)) $(((v>>11)&1)) $(((v>>13)&1)); }
 lnkctl2() { local v; v=$((16#$(rd "$1" 30))); printf 'target=Gen%d hasd=%d' $((v&0xf)) $(((v>>5)&1)); }
 
-log "GPU $GPU behind bridge $BRIDGE, driver=$BOUND"
+bar1_mb() { local s e _; read -r s e _ < <(sed -n 2p "/sys/bus/pci/devices/$GPU/resource" 2>/dev/null); echo $(( (${e:-0} - ${s:-0} + 1) >> 20 )); }
+
+log "GPU $GPU behind bridge $BRIDGE, driver=$BOUND, BAR1=$(bar1_mb) MiB"
 log "before: bridge LnkSta[$(lnksta "$BRIDGE")] LnkCtl2[$(lnkctl2 "$BRIDGE")]  gpu LnkSta[$(lnksta "$GPU")]"
 [ "$STATUS_ONLY" = 1 ] && exit 0
 
@@ -83,6 +87,21 @@ log "after retrain: bridge LnkSta[$(lnksta "$BRIDGE")]  gpu LnkSta[$(lnksta "$GP
 v=$((16#$(rd "$BRIDGE" 12)))
 [ $((v&0xf)) -le "$TARGET_GEN" ] || log "WARNING: link still above Gen$TARGET_GEN after retrain; loading the driver anyway"
 
+# --- grow BAR1 before the driver loads (Dec 20 addition; see nvidia-egpu-bar-resize) --------
+# The boot-time tunnel rebuild leaves the card's BAR1 at 256 MB, and the driver cannot grow it:
+# the enclosure's empty ports hold the address space. The helper frees that space and uses the
+# kernel's own resize file. It acts only when NVreg_EnableResizableBar=1 is set in modprobe.d.
+# Its exit 2 means the resulting layout is not safe to drive, so the driver is not loaded.
+RESIZE="$(dirname "$(readlink -f "$0")")/nvidia-egpu-bar-resize"
+if [ -x "$RESIZE" ]; then
+    "$RESIZE" "$GPU"; rrc=$?
+    if [ "$rrc" = 2 ]; then
+        log "the BAR1 resize left a layout that is not safe -- NOT loading the driver (see the 'bar:' lines above)"
+        exit 1
+    fi
+    [ "$rrc" = 0 ] || log "WARNING: nvidia-egpu-bar-resize exited $rrc without changing anything; loading the driver anyway"
+fi
+
 # --- load the driver (blacklisted for autoload; explicit modprobe is allowed) ---------------
 # shellcheck disable=SC2086
 if modprobe -a $MODULES; then
@@ -92,4 +111,4 @@ else
 fi
 sleep 2
 BOUND=$([ -e "/sys/bus/pci/devices/$GPU/driver" ] && basename "$(readlink -f "/sys/bus/pci/devices/$GPU/driver")" || echo none)
-log "driver bound=$BOUND  gpu LnkSta[$(lnksta "$GPU")]"
+log "driver bound=$BOUND  gpu LnkSta[$(lnksta "$GPU")]  BAR1=$(bar1_mb) MiB"

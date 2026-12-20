@@ -617,6 +617,21 @@ two USB4 tunnel root ports pinned awake by udev instead; see the bullets for why
   driver. Verified here: Gen3 x4 at P0 under FurMark. Cost: none measurable (tunnel-bound).
   Cold boot only — never hot-plug. Status: `sudo nvidia-egpu-cap-and-load --status`;
   remove: `sudo bash tools/gen3-cap/install.sh --remove` + reboot.
+  **BAR1 resize step (added Dec 20; boot-tested the same day: on the 13:57 boot the journal has
+  `bar: BAR1 of 0000:63:00.0: 256 -> 16384 MiB at 0x2400000000-0x27ffffffff; sibling port
+  windows checked`, and the driver bound with BAR1 at 16384 MiB)** —
+  `/usr/local/bin/nvidia-egpu-bar-resize`, called by cap-and-load between the retrain and
+  the modprobe; it acts only when `NVreg_EnableResizableBar=1` is set. Why: after the
+  boot-time tunnel rebuild BAR1 is back at 256 MB, and the kernel gives the three empty ports
+  beside the card's port (`62:01.0`-`62:03.0`) about 43 GB each, so the driver's own resize
+  fails with "can't assign; no space" at every size (`61:00.0 ... was not released (still
+  contains assigned resources)`, Dec 20 boot log). The step soft-removes those empty ports,
+  writes the largest size to the card's `resource1_resize`, rescans so the ports return with
+  their windows programmed again (a soft-removed port keeps its old window in its registers,
+  which would overlap the card's), then checks the registers. A layout that fails the check
+  makes it exit 2 and the driver is not loaded. Side effect: the root port's prefetchable
+  window shrinks from 128 GB to what the card needs until the next boot. Dry run, no root:
+  `nvidia-egpu-bar-resize --plan`. Off switch: `NVreg_EnableResizableBar=0` + reboot.
   **Cost of FRL (Sep 7 23:15):** first-ever `amdgpu: enabling link 1 failed: 19` at a
   lock-screen wake with the lid closed. `dc_status` 19 = `DC_FAIL_HDMI_FRL_LINK_TRAINING`
   (core_status.h) — the FRL link training itself failed once (sink not ready ~7 s after the
