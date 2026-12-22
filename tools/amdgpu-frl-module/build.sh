@@ -241,6 +241,26 @@ fetch_release_tarball() {
     return 1
 }
 
+# Run makepkg's download-and-extract step, and get past one failure it cannot recover from by
+# itself: makepkg keeps every downloaded source next to the PKGBUILD and reuses it by NAME. A
+# source fetched by URL that changes upstream under the same name then fails the checksum and
+# nothing is extracted (dkms-clang.patch, cached since September, did that on 7.4.0-1,
+# 2026-12-22: "dkms-clang.patch ... FAILED"). Delete exactly the files makepkg reports as FAILED,
+# unless git tracks them (then they are part of the checkout, not a download), and run it once more.
+makepkg_fetch() {   # makepkg_fetch <pkgdir> <log>
+    local pkgdir=$1 log=$2 f again=0
+    ( cd "$pkgdir" && makepkg --nobuild --nodeps --noconfirm --skippgpcheck ) > "$log" 2>&1 || true
+    while IFS= read -r f; do
+        [ -n "$f" ] && [ -f "$pkgdir/$f" ] || continue
+        git -C "$pkgdir" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && continue
+        say "cached source $f no longer matches the PKGBUILD's checksum (it changed upstream) -- deleting it so makepkg downloads it again"
+        rm -f "$pkgdir/$f"; again=1
+    done < <(sed -n 's/^ *\([^ ]*\) \.\.\. FAILED$/\1/p' "$log")
+    if [ "$again" = 1 ]; then
+        ( cd "$pkgdir" && makepkg --nobuild --nodeps --noconfirm --skippgpcheck ) >> "$log" 2>&1 || true
+    fi
+}
+
 fetch_source() {
     local checkout=~/kbuild/linux-cachyos pkgdir=~/kbuild/linux-cachyos/linux-cachyos want have log srcname
     want=${KVER%-cachyos}                                   # 7.2.8-1-cachyos -> 7.2.8-1
@@ -266,7 +286,7 @@ fetch_source() {
         reuse_pkgrel_rebuild "$have" "$want" "$pkgdir" "$srcname" && return 0
         say "the CachyOS PKGBUILD is at $have but the running kernel is $want -- no matching source to fetch"; exit 1
     fi
-    ( cd "$pkgdir" && makepkg --nobuild --nodeps --noconfirm --skippgpcheck ) > "$log" 2>&1 || true
+    makepkg_fetch "$pkgdir" "$log"
     # link the kernel's name to the real (_tagrel-named) tree, as reuse_pkgrel_rebuild does
     if [ ! -e "$SRC" ] && [ "$SRCROOT/$srcname" != "$SRC" ] && [ -d "$SRCROOT/$srcname" ]; then
         ln -sfn "$srcname" "$SRC"
@@ -292,7 +312,7 @@ reuse_pkgrel_rebuild() {
     [ -f "$BUILD/.config" ] || { say "headers for $KVER missing (linux-cachyos-headers)"; exit 1; }
     hsrc=$SRCROOT/$srcname
     if [ ! -d "$hsrc" ]; then
-        ( cd "$pkgdir" && makepkg --nobuild --nodeps --noconfirm --skippgpcheck ) > ~/kbuild/prepare-$have.log 2>&1 || true
+        makepkg_fetch "$pkgdir" ~/kbuild/prepare-$have.log
         [ -d "$hsrc" ] || { say "could not fetch the $have source to reuse -- see ~/kbuild/prepare-$have.log"; return 1; }
     fi
     ref=$(ls -t "$hsrc"/.egpu-kconfig-* 2>/dev/null | head -1 || true)
@@ -346,7 +366,10 @@ else
     say "reset ${#FILES[@]} file(s) to pristine from $(basename "$TARBALL")"
     rm -f "$STAMP"
     for P in "${PATCHES[@]}"; do
-        patch -p1 -N -s < "$P" || { say "FAILED to apply $(basename "$P") to a pristine tree -- the patch needs rebasing"; exit 1; }
+        # --fuzz=0: a hunk whose context changed must fail here, not be placed by guesswork. On
+        # 7.4 patch(1)'s default fuzz put a 7.3 hunk into the wrong branch of a function
+        # (2026-12-22); line offsets are still allowed.
+        patch -p1 -N -s --fuzz=0 < "$P" || { say "FAILED to apply $(basename "$P") to a pristine tree -- the patch needs rebasing"; exit 1; }
         say "applied $(basename "$P")"
     done
     echo "$WANT" > "$STAMP"
@@ -355,7 +378,10 @@ if [ -n "${PATCH_SERIES:-}" ]; then
     say "TEST series: not requiring our 300 ms LT change; FLT timeouts in the tree:"
     grep -nE "max_polls = [0-9]+;|poll_timeout_ns = [0-9]+ \* 1000 \* 1000;" "$FRL" | sed 's/^/    /'
 else
-    grep -q "max_polls = 155;" "$FRL" || { say "the 300 ms LT change is not in $FRL"; exit 1; }
+    # the longer FLT_update timer: "max_polls = 155" up to 7.3; from 7.4 (AMD's timestamp loops)
+    # the 320 ms timer at every rate, recognized by the comment the 7.4 patch puts there
+    grep -qE "max_polls = 155;|Start FLT Timer = 320 ms at every rate" "$FRL" \
+        || { say "the longer link-training timer (300/320 ms) is not in $FRL"; exit 1; }
 fi
 grep -q "FRL WATCHDOG:" "$FRL" || { say "the watchdog diagnostics are not in $FRL"; exit 1; }
 

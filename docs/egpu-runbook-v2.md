@@ -3786,3 +3786,41 @@ Log: [logs/2026-12-13-1526-drop-on-desktop-kernel-panic.log](logs/2026-12-13-152
   - Reading: the same frame size dropped the link 16 times within 17 minutes when a compositor
     ran on the card. One clean run does not prove the fix, and it cannot say which of the two
     changes since Dec 13 (KWin off the card, the driver's link-speed setting) matters.
+
+## Dec 22 — kernel 7.4.0-1: the HDMI module did not build; series ported to 7.4
+
+The update to 7.4.0-1-cachyos left the machine on the stock amdgpu (booted Dec 22 00:04,
+`modinfo -n amdgpu` = the kernel's own `amdgpu.ko.zst`). Two separate causes, found in order.
+
+1. **The kernel source fetch failed.** `~/kbuild/prepare-7.4.0-1.log`: makepkg's checksum
+   validation reported `dkms-clang.patch ... FAILED`. makepkg reuses a source file that is
+   already beside the PKGBUILD, by name. `dkms-clang.patch` was an untracked download from
+   Sep 19, and CachyOS has changed that file since, so the cached copy no longer matched the
+   PKGBUILD's checksum and makepkg stopped before extracting the tarball.
+   Fix, `build.sh` `makepkg_fetch()`: after a failed run, every file makepkg marks `FAILED`
+   that is not tracked by the PKGBUILD's git checkout is deleted and makepkg is run once more,
+   so it downloads the current file. Tracked files are never touched.
+2. **The 7.3 series does not fit 7.4.** 7.4 carries AMD's reworked link training (`ae5df7bc`,
+   `d6751306`), which the Oct 23 entry predicted would conflict with 0001. Ported as
+   `kernel-patches/7.4/`; the per-patch notes are in
+   [kernel-patches/README.md](../kernel-patches/README.md).
+   - 0001 is one assignment now: 320 ms at every rate (stock 7.4 gives this TV's 10G link
+     220 ms, the value that failed 4 of 28 trainings on Oct 23).
+   - 0003: 7.4 already uses `mutex_trylock()` in the polling work; the link re-enable call is
+     what remains of that hunk.
+   - 0006 needed placing by hand. With patch's default fuzz it applied without an error into
+     the DisplayPort branch of the same function, which is wrong and would not have compiled.
+
+**Change to the build:** patches are applied with `--fuzz=0`. A hunk whose context changed now
+stops the build instead of being placed by guesswork. `7.3/0005` needed fuzz even on 7.3.10
+(its context drifted during 7.3.x) and landed in the right place; it is refreshed so the 7.3
+series applies exactly too (checked against the 7.3.10 tarball, all five in order).
+
+**State:** module built for 7.4.0-1-cachyos, 0 warnings, vermagic matches, `frl_ffe_levels` /
+`frl_ffe_force` parameters and the watchdog strings present. Install needs root and a reboot:
+
+    bash "/home/davidj/Claude Data/eGPU-Blackwell-Stability/tools/amdgpu-frl-module/build.sh" --install-only
+
+Not measured yet: any wake on 7.4 with the module. 7.4's training code differs from what the
+Sep to Nov captures ran on, so the first days need the same check as after 0006
+(`journalctl -k | grep "FRL WATCHDOG"`).

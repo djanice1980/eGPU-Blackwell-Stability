@@ -125,3 +125,42 @@ Why: on 2026-10-15 a cable sold as "8K/10K HDMI 2.1" trained 10G x4 39/39 times 
 0/39 within the settle window, the same "trains but never locks" signature as the certified cable at
 ~20-50%. A cable changing the rate points at signal margin, which TxFFE exists to correct. Unproven
 until the A/B in the runbook (Oct 15) is run.
+
+## Which series a kernel gets
+
+`tools/amdgpu-frl-module/build.sh` uses `kernel-patches/<major>.<minor>/` when that directory
+exists, and the numbered patches in this directory otherwise (7.2.x).
+
+| Directory | Kernel | Contents |
+|---|---|---|
+| (this one) | 7.2.x | 0001 to 0004 |
+| `7.3/` | 7.3.x | 0001, 0003, 0004, 0005 (no color-depth clamp on FRL), 0006 (no destructive FRL test on a live link). 0002 is upstream there. |
+| `7.3-amd-lt/` | 7.3.x, test only | AMD's own training timing in place of 0001, for the Oct 23 A/B. Select with `PATCH_SERIES=7.3-amd-lt`. |
+| `7.4/` | 7.4.x | The same five as `7.3/`, ported Dec 22 (below). |
+
+Patches are applied with `patch --fuzz=0`: line offsets are accepted, changed context is not.
+A patch that no longer fits stops the build with "the patch needs rebasing" instead of being
+placed by guesswork. The reason is the 7.4 port: with patch's default fuzz, `7.3/0006` applied
+"cleanly" to 7.4 into the DisplayPort branch of
+`should_verify_link_capability_destructively()` rather than the HDMI FRL branch, because 7.4
+added one `else if` there and both branches end in the same closing braces.
+
+## 7.4 series (`7.4/`, Dec 22, 2026)
+
+Kernel 7.4 carries AMD's rework of FRL link training (`ae5df7bc`, `d6751306`): the loops are
+timed by timestamps instead of counted polls, with 220 ms allowed, or 320 ms at >= 16 Gbps.
+
+- **0001** is now one assignment: `poll_timeout_ns = 320 * 1000 * 1000` at every rate. The LG
+  C2 trains at 10G, so stock 7.4 gives it 220 ms; that code failed 4 of 28 trainings at 221 ms
+  on this TV in the Oct 23 A/B (each retried about 0.4 s later).
+- **0003**: four hunks unchanged, three redone on 7.4's context. 7.4's
+  `hdmi_frl_status_polling_work()` already takes `dc_lock` with `mutex_trylock()`, so the
+  deadlock half of the 7.3 patch is upstream. What the patch still changes in that function is
+  the recovery call: `dc_link_dp_handle_link_loss()` in place of
+  `dc_link_detect(DETECT_REASON_RETRAIN)`, which re-reads the EDID and leaves the link alone.
+- **0004, 0005**: same changes, regenerated with 7.4's context after each hunk's placement was
+  read.
+- **0006**: placed by hand as the final `else` of the HDMI FRL chain (see above).
+
+State: built for 7.4.0-1-cachyos with 0 compiler warnings and the expected module parameters.
+Not yet run on the TV; the wake behavior on 7.4 is unmeasured.

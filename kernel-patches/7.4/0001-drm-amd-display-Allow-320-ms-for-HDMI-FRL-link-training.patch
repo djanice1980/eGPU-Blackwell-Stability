@@ -1,0 +1,52 @@
+From 61a027ae8f402040a3c44821d7f2312c78e2325c Mon Sep 17 00:00:00 2001
+From: egpu <egpu@local>
+Date: Tue, 22 Dec 2026 00:10:04 -0600
+Subject: [PATCH] drm/amd/display: Allow 320 ms for HDMI FRL link training at
+ every rate
+
+The LG C2 needs about 180 ms after its LTP request to lock, and at 10G x4
+(4K120 10-bit) the LTP request itself comes about 45 ms after the rate write, so
+a training can overrun a timer of about 210 ms that is never restarted (captured
+trainings: runbook, Sep 19 2026).
+
+7.4 carries AMD's rework of this loop (ae5df7bc, d6751306): it is timed from the
+loop's start by timestamps, and allows 220 ms, or 320 ms at >= 16 Gbps. This
+sink trains at 10G, so it gets 220 ms. That exact code was measured on this TV
+as a backport to 7.3 (Oct 23 2026, kernel-patches/7.3-amd-lt/): 4 of 28
+trainings failed at 221 ms and were retried about 0.4 s later.
+
+Give every rate the 320 ms timer. On 7.3 and older the same fix was
+max_polls 105 -> 155 (about 300 ms); with timestamps it is one assignment.
+---
+ .../amd/display/dc/link/protocols/link_hdmi_frl.c  | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/amd/display/dc/link/protocols/link_hdmi_frl.c b/drivers/gpu/drm/amd/display/dc/link/protocols/link_hdmi_frl.c
+index 27d413c..79ef1b7 100644
+--- a/drivers/gpu/drm/amd/display/dc/link/protocols/link_hdmi_frl.c
++++ b/drivers/gpu/drm/amd/display/dc/link/protocols/link_hdmi_frl.c
+@@ -612,10 +612,18 @@ static enum link_result hdmi_frl_perform_link_training(struct ddc_service *ddc_s
+ 
+ 		FRL_INFO("FRL LINK TRAINING:  Poll for FLT_UPDATE.\n");
+ 		/*LTS:3: Start Link Training*/
+-		/*Start FLT Timer = 200 ms, or 300ms if link rate >= 16Gbps*/
++		/*
++		 * Start FLT Timer = 320 ms at every rate. HDMI 2.1 specifies
++		 * FLT_TIMEOUT = 200 ms, but this budget runs from the FRL_Rate write
++		 * to the final FLT_update and some sinks need more than that in
++		 * total: an LG C2 (2022) at 10G x4 raises its first FLT_update (the
++		 * LTP request) ~45 ms after the rate write and reports lock a further
++		 * ~180 ms later. Measured on it with the 220 ms timer: 4 of 28
++		 * trainings timed out at 221 ms and needed a retry. Use the timer
++		 * already allowed for >= 16 Gbps at every rate.
++		 */
+ 		num_polls = 0;
+-		if (link_settings->frl_link_rate >= HDMI_FRL_LINK_RATE_16GBPS)
+-			poll_timeout_ns = 320 * 1000 * 1000;
++		poll_timeout_ns = 320 * 1000 * 1000;
+ 
+ 		flt_poll_start = dm_get_timestamp(ddc_service->ctx);
+ 		uint8_t prev_flt_update = 0;
+-- 
+2.56.1
+

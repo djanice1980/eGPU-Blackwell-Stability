@@ -1,8 +1,8 @@
 From d00f3f05b9ab4168b583cd203b877864ae850559 Mon Sep 17 00:00:00 2001
 From: David Janice <djanice1980@gmail.com>
 Date: Fri, 23 Oct 2026 12:16:18 -0500
-Subject: [PATCH] drm/amd/display: local -- do not clamp HDMI FRL colour depth
- to the max TMDS clock
+Subject: [PATCH] drm/amd/display: local -- do not clamp HDMI FRL colour
+ depth to the max TMDS clock
 
 7.3 moved the HDMI colour-depth clamp into fill_stream_properties_from_drm_display_mode() and
 applies it to every HDMI endpoint (is_hdmi_ep). v7.2 applied it only to
@@ -22,15 +22,19 @@ fill and demotes to TMDS whatever genuinely fits under the TMDS limit at the cho
 dc_validate_stream() still checks the FRL link bandwidth, and
 amdgpu_dm_create_validate_stream_for_sink() falls back to the next depth if it fails. TMDS
 HDMI sinks and DP-to-HDMI dongles keep 7.3's clamp.
+
+Refreshed against 7.3.10 on 2026-12-22: same change with exact context. The file
+as first written applied to 7.3.10 only with patch(1) fuzz, which the build no
+longer allows.
 ---
  .../drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c | 13 ++++++++++++-
  1 file changed, 12 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-index fd0c719..4e04a79 100644
+index e6fbc34..a4ce2fe 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-@@ -985,7 +985,18 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
+@@ -989,7 +989,18 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
  	 * candidate, so silently switching to it would hide an enumeration
  	 * bug and produce a stream the caller never asked to validate.
  	 */
@@ -49,7 +53,7 @@ index fd0c719..4e04a79 100644
 +	if (is_hdmi_ep && stream->signal != SIGNAL_TYPE_HDMI_FRL)
  		adjust_colour_depth_from_display_info(timing_out, info);
  
- 	stream->output_color_space = amdgpu_dm_get_output_color_space(timing_out, connector_state);
+ 	stream->output_color_space = amdgpu_dm_get_output_color_space(timing_out, connector_state,
 -- 
-2.56.0
+2.56.1
 
